@@ -1,0 +1,1 @@
+{ "name": "wspolnota-email-worker", "private": true, "main": "worker.js", "dependencies": { "postal-mime": "^2.3.2" } }
