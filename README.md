@@ -20,6 +20,7 @@ PWA (React + Vite) z backendem Supabase. Jedna aplikacja działa w przeglądarce
 ## Role
 - **Pierwsze konto = administrator.** Kolejne czekają na akceptację (ekran „Konto czeka na akceptację”).
 - `admin` / `zarzad`: ogłoszenia, zbiórki, potwierdzanie wpłat, wydatki, głosowania, wyceny, kontakty, akceptacja mieszkańców.
+- Rejestracja wymaga **kodu wspólnoty** (zakładka Mieszkańcy → „Kod wspólnoty”); kod sprawdza baza, bez niego konto nie powstaje.
 - `mieszkaniec`: czat, prywatne, sprawy, kalendarz (pełna edycja), zgłaszanie wpłat, głosowanie, dokumenty.
 
 ## Backend (już wdrożony)

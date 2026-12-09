@@ -76,6 +76,17 @@ export default function Members() {
         </table>
       </div>
 
+      <div className="card">
+        <h3>Kod wspólnoty do rejestracji</h3>
+        <p className="muted small">Bez tego kodu nie da się założyć konta. Przekaż go tylko mieszkańcom 3A–3F. Jeśli wycieknie — wygeneruj nowy (stare konta działają dalej).</p>
+        <div className="row wrap">
+          <span className="big mono">{settings.invite_code ?? "—"}</span>
+          <button className="btn sm" onClick={() => navigator.clipboard?.writeText(settings.invite_code ?? "")}>Kopiuj</button>
+          <button className="btn sm" onClick={() => confirm("Wygenerować nowy kod? Stary przestanie działać.") &&
+            saveSetting("invite_code", "FIOLKOWA-" + Math.random().toString(36).slice(2, 6).toUpperCase())}>Nowy kod</button>
+        </div>
+      </div>
+
       <div className="card form">
         <h3>Ustawienia wspólnoty</h3>
         {[

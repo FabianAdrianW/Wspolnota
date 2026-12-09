@@ -6,6 +6,7 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [code, setCode] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -18,7 +19,7 @@ export default function Login() {
         if (error) throw error;
       } else if (mode === "signup") {
         const { data, error } = await supabase.auth.signUp({
-          email, password, options: { data: { full_name: name }, emailRedirectTo: location.origin + location.pathname },
+          email, password, options: { data: { full_name: name, invite_code: code.trim().toUpperCase() }, emailRedirectTo: location.origin + location.pathname },
         });
         if (error) throw error;
         if (!data.session) setMsg("Sprawdź skrzynkę i potwierdź adres e-mail.");
@@ -28,7 +29,13 @@ export default function Login() {
         setMsg("Wysłaliśmy link do zmiany hasła.");
       }
     } catch (err: any) {
-      setMsg(err.message === "Invalid login credentials" ? "Błędny e-mail lub hasło." : err.message);
+      const m = String(err.message ?? "");
+      setMsg(
+        m === "Invalid login credentials" ? "Błędny e-mail lub hasło."
+        : /database error|INVALID_INVITE_CODE/i.test(m) ? "Nieprawidłowy kod wspólnoty. Poproś o niego sąsiadów lub zarząd."
+        : /already registered/i.test(m) ? "Ten e-mail ma już konto — zaloguj się."
+        : m
+      );
     } finally { setBusy(false); }
   };
 
@@ -39,7 +46,10 @@ export default function Login() {
         <h1>Wspólnota Fiołkowa</h1>
         <p className="muted">ul. Fiołkowa 3A–3F, Nadolice Wielkie</p>
         {mode === "signup" && (
-          <label>Imię i nazwisko<input required value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></label>
+          <>
+            <label>Imię i nazwisko<input required value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></label>
+            <label>Kod wspólnoty<input required value={code} onChange={(e) => setCode(e.target.value)} placeholder="FIOLKOWA-…" autoCapitalize="characters" /></label>
+          </>
         )}
         <label>E-mail<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></label>
         {mode !== "reset" && (
