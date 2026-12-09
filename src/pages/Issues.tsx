@@ -32,7 +32,7 @@ function IssueList() {
     if (filter.sort === "support") rows.sort((a, b) => b.issue_supports.length - a.issue_supports.length || a.priority - b.priority);
     setList(rows);
   };
-  useEffect(() => { load(); }, [filter]);
+  useEffect(() => { load(); const h = () => load(); window.addEventListener("fiolkowa:changed", h); return () => window.removeEventListener("fiolkowa:changed", h); }, [filter]);
 
   const add = async (e: React.FormEvent) => {
     e.preventDefault();

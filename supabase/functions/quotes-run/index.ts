@@ -1,6 +1,6 @@
 // quotes-run — codzienny automat (cron) + akcje zarządu z aplikacji
 // Akcje: daily | start {event_id} | send {round_id} | close {round_id} | parse {request_id, text}
-import { checkSecret, cors, db, env, json, llm, parseJson, parseQuote, sendMail, SERVICES, settings } from "./lib.ts";
+import { checkSecret, cors, db, env, json, llm, log, parseJson, parseQuote, sendMail, SERVICES, settings } from "./lib.ts";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const addDays = (d: string, n: number) => {
@@ -15,13 +15,14 @@ const addYears = (d: string, n: number) => {
 };
 
 async function authorize(req: Request) {
-  if (await checkSecret("cron_secret", req.headers.get("x-cron-secret"))) return "cron";
+  if (await checkSecret("cron_secret", req.headers.get("x-cron-secret"))) return { who: "cron", uid: null as string | null };
   const token = (req.headers.get("authorization") ?? "").replace("Bearer ", "");
   if (!token) return null;
   const { data } = await db.auth.getUser(token);
   if (!data.user) return null;
   const { data: p } = await db.from("profiles").select("role").eq("id", data.user.id).single();
-  return p && ["admin", "zarzad"].includes(p.role) ? "staff" : null;
+  if (!p || !["admin", "zarzad"].includes(p.role)) return null;
+  return { who: p.role as string, uid: data.user.id as string | null };
 }
 
 // ---------- Wyszukiwanie firm ----------
@@ -122,9 +123,12 @@ async function startRound(eventId: number) {
       }
     }
     await db.from("quote_rounds").update({ log: `Znaleziono firm: ${firms.length}` }).eq("id", round.id);
+    await log("quotes", true, `Runda ${round.id}: znaleziono ${firms.length} firm (${firms.filter((f) => f.email).length} z e-mailem) — ${service}`,
+      { round_id: round.id, firms: firms.map((f) => ({ name: f.name, email: f.email ?? null, phone: f.phone ?? null })) });
     await sendRound(round.id);
   } catch (e) {
     await db.from("quote_rounds").update({ status: "blad", log: String(e) }).eq("id", round.id);
+    await log("quotes", false, `Runda ${round.id}: błąd — ${String(e)}`, { round_id: round.id });
     throw e;
   }
   return round.id;
@@ -160,6 +164,7 @@ async function sendRound(roundId: number) {
       failed++;
     }
   }
+  await log("email", failed === 0, `Runda ${roundId}: wysłano ${sent} zapytań, błędy: ${failed}`, { round_id: roundId });
   await db.from("quote_rounds").update({
     status: "wyslane",
     log: `${round.log}\nWysłano: ${sent}, błędy: ${failed}`.trim(),
@@ -185,7 +190,8 @@ async function closeRound(roundId: number) {
   await db.from("quote_requests").update({ status: "brak_odpowiedzi", example_price: example })
     .eq("round_id", roundId).in("status", ["wyslane", "brak_emaila"]);
   await db.from("quote_rounds").update({ status: "zebrane" }).eq("id", roundId);
-  await notifyReport(roundId);
+  await log("quotes", true, `Runda ${roundId}: raport gotowy (${prices.length} ofert z ceną)`, { round_id: roundId, example });
+  try { await notifyReport(roundId); } catch (e) { await log("email", false, `Raport rundy ${roundId} nie wysłany: ${e}`); }
 }
 
 async function notifyReport(roundId: number) {
@@ -261,14 +267,65 @@ async function daily() {
   return report;
 }
 
+// ---------- Diagnostyka (tylko admin) ----------
+function configStatus() {
+  return {
+    openrouter: !!env("OPENROUTER_API_KEY"),
+    model: env("OPENROUTER_MODEL", "google/gemini-2.5-flash"),
+    resend: !!env("RESEND_API_KEY"),
+    mail_from: env("MAIL_FROM") || null,
+    mail_reply_to: env("MAIL_REPLY_TO") || null,
+    google_places: !!env("GOOGLE_PLACES_KEY"),
+    app_url: env("APP_URL") || null,
+  };
+}
+
+async function runTests() {
+  const out: Record<string, { ok: boolean; message: string }> = {};
+  try {
+    const r = await llm([{ role: "user", content: "Odpowiedz jednym słowem: OK" }]);
+    out.openrouter = { ok: true, message: `Model odpowiada: „${r.trim().slice(0, 40)}”` };
+  } catch (e) { out.openrouter = { ok: false, message: String(e).slice(0, 300) }; }
+  if (env("RESEND_API_KEY")) {
+    try {
+      const r = await fetch("https://api.resend.com/domains", { headers: { Authorization: `Bearer ${env("RESEND_API_KEY")}` } });
+      const d = await r.json();
+      const doms = (d.data ?? []).map((x: any) => `${x.name} (${x.status})`).join(", ");
+      out.resend = { ok: r.ok, message: r.ok ? (doms ? `Domeny: ${doms}` : "Klucz działa, brak zweryfikowanej domeny") : JSON.stringify(d).slice(0, 300) };
+    } catch (e) { out.resend = { ok: false, message: String(e).slice(0, 300) }; }
+  } else out.resend = { ok: false, message: "Brak RESEND_API_KEY" };
+  if (!env("MAIL_FROM")) out.mail_from = { ok: false, message: "Brak MAIL_FROM — maile nie wyjdą" };
+  if (env("GOOGLE_PLACES_KEY")) {
+    try {
+      const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Goog-Api-Key": env("GOOGLE_PLACES_KEY"), "X-Goog-FieldMask": "places.id" },
+        body: JSON.stringify({ textQuery: "kominiarz Wrocław", pageSize: 1 }),
+      });
+      out.google_places = { ok: r.ok, message: r.ok ? "Wyszukiwanie działa" : (await r.text()).slice(0, 300) };
+    } catch (e) { out.google_places = { ok: false, message: String(e).slice(0, 300) }; }
+  } else out.google_places = { ok: true, message: "Nieustawiony — firmy będą szukane przez OpenRouter (web)" };
+  await log("test", Object.values(out).every((x) => x.ok), "Test połączeń", out);
+  return out;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const who = await authorize(req);
   if (!who) return json({ error: "Brak uprawnień" }, 401);
   const body = await req.json().catch(() => ({}));
+  const adminOnly = ["status", "test"].includes(body.action) || (body.action === "daily" && who.who !== "cron");
+  if (adminOnly && who.who !== "admin") return json({ error: "Tylko administrator" }, 403);
   try {
     switch (body.action ?? "daily") {
-      case "daily": return json({ ok: true, report: await daily() });
+      case "daily": {
+        const report = await daily();
+        await log("daily", !report.some((r) => r.startsWith("Błąd")), report.length ? report.join("\n") : "Przebieg bez zadań",
+          { report, trigger: who.who }, who.uid);
+        return json({ ok: true, report });
+      }
+      case "status": return json({ ok: true, config: configStatus() });
+      case "test": return json({ ok: true, tests: await runTests() });
       case "start": return json({ ok: true, round_id: await startRound(Number(body.event_id)) });
       case "send": await sendRound(Number(body.round_id)); return json({ ok: true });
       case "close": await closeRound(Number(body.round_id)); return json({ ok: true });
@@ -286,6 +343,7 @@ Deno.serve(async (req) => {
       default: return json({ error: "Nieznana akcja" }, 400);
     }
   } catch (e) {
+    await log(body.action ?? "daily", false, String(e), null, who.uid);
     return json({ error: String(e) }, 500);
   }
 });

@@ -11,7 +11,7 @@ export default function Contacts() {
     const { data } = await supabase.from("contacts").select("*").order("emergency", { ascending: false }).order("name");
     setList(data ?? []);
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); const h = () => load(); window.addEventListener("fiolkowa:changed", h); return () => window.removeEventListener("fiolkowa:changed", h); }, []);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();

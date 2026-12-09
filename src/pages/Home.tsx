@@ -28,7 +28,7 @@ export default function Home() {
     setBalance({ in: (p.data ?? []).reduce((s, r) => s + Number(r.amount), 0), out: (x.data ?? []).reduce((s, r) => s + Number(r.amount), 0) });
     setPolls((pl.data ?? []).filter((q) => !q.poll_votes.some((v: any) => v.user_id === me?.id)));
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); const h = () => load(); window.addEventListener("fiolkowa:changed", h); return () => window.removeEventListener("fiolkowa:changed", h); }, []);
 
   const addAnn = async (e: React.FormEvent) => {
     e.preventDefault();

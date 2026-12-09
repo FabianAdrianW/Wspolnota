@@ -15,6 +15,8 @@ PWA (React + Vite) z backendem Supabase. Jedna aplikacja działa w przeglądarce
 | Wyceny | automat: wyszukiwanie firm, maile z prośbą o wycenę, odczyt cen przez AI, raport od najtańszej; na dole „do ustalenia indywidualnie” z przykładową ceną |
 | Dokumenty | protokoły, uchwały, umowy, faktury, sprawa z deweloperem |
 | Kontakty | numery alarmowe (992, 112, 991, 994), fachowcy, telefony sąsiadów |
+| Asystent AI | czat w prawym dolnym rogu — dodaje wydarzenia, zgłasza usterki, sprawdza fundusz, wysyła wiadomości; działa z uprawnieniami zalogowanej osoby |
+| Automatyzacja (admin) | stan kluczy, test połączeń, harmonogram, dziennik wszystkich działań automatu i asystenta, adres webhooka |
 | Mieszkańcy (zarząd) | akceptacja nowych kont, lokale, role, ustawienia wspólnoty |
 
 ## Role
@@ -26,7 +28,7 @@ PWA (React + Vite) z backendem Supabase. Jedna aplikacja działa w przeglądarce
 ## Backend (już wdrożony)
 - Projekt Supabase: `drqctodgwtfphvjaunln` (eu-central-1, Frankfurt) — „Wspolnota Fiolkowa”.
 - Migracje: `supabase/migrations/` (schemat, RLS, storage, realtime, cron, sekrety w Vault).
-- Funkcje: `quotes-run` (cron codziennie 06:15 UTC + akcje zarządu), `quote-inbound` (webhook odpowiedzi od firm).
+- Funkcje: `quotes-run` (cron codziennie 06:15 UTC + akcje zarządu + diagnostyka), `quote-inbound` (webhook odpowiedzi od firm), `assistant` (czat AI z narzędziami).
 
 ### Automat — co robi codziennie
 1. Tworzy kolejny termin dla wydarzeń cyklicznych (np. przegląd kominiarski za rok).
@@ -41,6 +43,7 @@ PWA (React + Vite) z backendem Supabase. Jedna aplikacja działa w przeglądarce
 |---|---|
 | `OPENROUTER_API_KEY` | klucz z openrouter.ai |
 | `OPENROUTER_MODEL` | opcjonalnie, domyślnie `google/gemini-2.5-flash` |
+| `ASSISTANT_MODEL` | opcjonalnie, model asystenta (musi obsługiwać tool calling); domyślnie jak wyżej |
 | `RESEND_API_KEY` | klucz z resend.com (darmowy plan: 3000 maili/mies.) |
 | `MAIL_FROM` | np. `Wspólnota Fiołkowa <wyceny@twojadomena.pl>` (domena zweryfikowana w Resend) |
 | `MAIL_REPLY_TO` | adres, na który firmy odpowiadają, np. `oferty@twojadomena.pl` |

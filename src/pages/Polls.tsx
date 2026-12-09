@@ -12,7 +12,7 @@ export default function Polls() {
     const { data } = await supabase.from("polls").select("*, poll_options(*), poll_votes(*)").order("created_at", { ascending: false });
     setPolls(data ?? []);
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); const h = () => load(); window.addEventListener("fiolkowa:changed", h); return () => window.removeEventListener("fiolkowa:changed", h); }, []);
 
   const vote = async (poll: any, option_id: number) => {
     await supabase.from("poll_votes").delete().eq("poll_id", poll.id).eq("user_id", me!.id);

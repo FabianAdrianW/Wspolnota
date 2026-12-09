@@ -16,6 +16,8 @@ import Contacts from "./pages/Contacts";
 import Quotes from "./pages/Quotes";
 import Members from "./pages/Members";
 import ProfilePage from "./pages/Profile";
+import Automation from "./pages/Automation";
+import Assistant from "./components/Assistant";
 
 const NAV = [
   { to: "/", label: "Start", icon: Icon.home },
@@ -32,7 +34,7 @@ const NAV = [
 const MOBILE = ["/", "/czat", "/sprawy", "/kalendarz", "/fundusz"];
 
 export default function App() {
-  const { session, me, isMember, isStaff } = useAuth();
+  const { session, me, isMember, isStaff, isAdmin } = useAuth();
   if (!session) return <Login />;
   if (!isMember) return <Pending />;
 
@@ -54,6 +56,7 @@ export default function App() {
               </NavLink>
             ))}
             {isStaff && <NavLink to="/mieszkancy"><span className="ico"><Icon.people /></span>Mieszkańcy</NavLink>}
+            {isAdmin && <NavLink to="/automatyzacja"><span className="ico"><Icon.pulse /></span>Automatyzacja</NavLink>}
           </nav>
           <div className="me">
             <NavLink to="/profil">{me?.full_name || me?.email} {me?.unit && <span className="tag">{me.unit}</span>}</NavLink>
@@ -77,9 +80,12 @@ export default function App() {
             <Route path="/kontakty" element={<Contacts />} />
             <Route path="/profil" element={<ProfilePage />} />
             <Route path="/mieszkancy" element={isStaff ? <Members /> : <Navigate to="/" />} />
+            <Route path="/automatyzacja" element={isAdmin ? <Automation /> : <Navigate to="/" />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         </main>
+
+        <Assistant />
 
         <nav className="tabbar">
           {NAV.filter((n) => MOBILE.includes(n.to)).map((n) => (
@@ -95,6 +101,7 @@ export default function App() {
                 <NavLink key={n.to} to={n.to}><n.icon size={18} /> {n.label}</NavLink>
               ))}
               {isStaff && <NavLink to="/mieszkancy"><Icon.people size={18} /> Mieszkańcy</NavLink>}
+              {isAdmin && <NavLink to="/automatyzacja"><Icon.pulse size={18} /> Automatyzacja</NavLink>}
               <NavLink to="/profil"><Icon.user size={18} /> Mój profil</NavLink>
               <button className="link" onClick={() => supabase.auth.signOut()}><Icon.logout size={18} /> Wyloguj</button>
             </div>

@@ -7,6 +7,7 @@ type Ctx = {
   me: Profile | null;
   people: Record<string, Profile>;
   isStaff: boolean;
+  isAdmin: boolean;
   isMember: boolean;
   reload: () => Promise<void>;
   name: (id: string | null | undefined) => string;
@@ -46,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         session, me, people, reload,
         isStaff: role === "admin" || role === "zarzad",
+        isAdmin: role === "admin",
         isMember: role === "admin" || role === "zarzad" || role === "mieszkaniec",
         name: (id) => {
           const p = id ? people[id] : null;

@@ -39,7 +39,7 @@ export default function Fund() {
     ]);
     setCamps(c.data ?? []); setPays(p.data ?? []); setExps(x.data ?? []);
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); const h = () => load(); window.addEventListener("fiolkowa:changed", h); return () => window.removeEventListener("fiolkowa:changed", h); }, []);
 
   const confirmed = pays.filter((p) => p.status === "potwierdzona");
   const income = confirmed.reduce((s, p) => s + Number(p.amount), 0);

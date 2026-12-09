@@ -29,6 +29,12 @@ export async function checkSecret(name: string, value: string | null) {
   return data === true;
 }
 
+export async function log(kind: string, ok: boolean, message: string, details?: unknown, user_id?: string | null) {
+  try {
+    await db.from("automation_log").insert({ kind, ok, message: message.slice(0, 1000), details: details ?? null, user_id: user_id ?? null });
+  } catch { /* log nie może przerwać automatu */ }
+}
+
 export async function settings(): Promise<Record<string, string>> {
   const { data } = await db.from("settings").select("key,value");
   return Object.fromEntries((data ?? []).map((r) => [r.key, r.value]));

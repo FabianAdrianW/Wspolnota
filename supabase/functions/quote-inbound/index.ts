@@ -1,7 +1,7 @@
 // quote-inbound — webhook dla odpowiedzi od firm.
 // Wywołanie: POST {SUPABASE_URL}/functions/v1/quote-inbound?secret=<inbound_secret z vault>
 // Przyjmuje JSON {from, subject, text} (np. z Cloudflare Email Worker) lub formularz (Mailgun/SendGrid).
-import { checkSecret, cors, db, json, parseQuote, settings } from "./lib.ts";
+import { checkSecret, cors, db, json, log, parseQuote, settings } from "./lib.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -42,7 +42,10 @@ Deno.serve(async (req) => {
       req_ = data;
     }
   }
-  if (!req_) return json({ ok: false, reason: "Nie dopasowano zapytania" }, 200);
+  if (!req_) {
+    await log("inbound", false, `Nie dopasowano maila od ${from}: „${subject.slice(0, 120)}”`, { from, subject, text: text.slice(0, 2000) });
+    return json({ ok: false, reason: "Nie dopasowano zapytania" }, 200);
+  }
 
   const s = await settings();
   let parsed = { price_min: null as number | null, price_max: null as number | null, note: "" };
@@ -60,5 +63,7 @@ Deno.serve(async (req) => {
     updated_at: new Date().toISOString(),
   }).eq("id", req_.id);
 
+  await log("inbound", parsed.price_min != null, `Odpowiedź od ${from} → ${parsed.price_min != null ? `${parsed.price_min}–${parsed.price_max} zł` : "bez ceny"}`,
+    { request_id: req_.id, from, subject, parsed });
   return json({ ok: true, request_id: req_.id, parsed });
 });

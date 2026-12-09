@@ -40,7 +40,7 @@ export default function Calendar() {
     const { data } = await supabase.from("events").select("*").order("starts_on");
     setEvents((data ?? []) as Ev[]);
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); const h = () => load(); window.addEventListener("fiolkowa:changed", h); return () => window.removeEventListener("fiolkowa:changed", h); }, []);
 
   const days = useMemo(() => {
     const start = new Date(month);
