@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../lib/auth";
@@ -41,12 +42,12 @@ export default function Home() {
       <h1>Dzień dobry{me?.full_name ? `, ${me.full_name.split(" ")[0]}` : ""}</h1>
 
       {polls.length > 0 && (
-        <Link to="/glosowania" className="card highlight block">🗳 Czeka na Twój głos: <b>{polls.map((p) => p.title).join(", ")}</b></Link>
+        <Link to="/glosowania" className="card highlight block row"><Icon.ballot size={20} /> <span>Czeka na Twój głos: <b>{polls.map((p) => p.title).join(", ")}</b></span></Link>
       )}
 
       <div className="grid">
         <section className="card span2">
-          <div className="row between"><h2>Ogłoszenia</h2>{isStaff && <button className="btn sm" onClick={() => setShowForm(!showForm)}>+ Dodaj</button>}</div>
+          <div className="row between"><h2>Ogłoszenia</h2>{isStaff && <button className="btn sm" onClick={() => setShowForm(!showForm)}><Icon.plus size={15} /> Dodaj</button>}</div>
           {showForm && (
             <form className="form" onSubmit={addAnn}>
               <input placeholder="Tytuł" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
@@ -59,7 +60,7 @@ export default function Home() {
           {ann.map((a) => (
             <article key={a.id} className={"item" + (a.pinned ? " pinned" : "")}>
               <div className="row between">
-                <h3>{a.pinned && "📌 "}{a.title}</h3>
+                <h3 className="row">{a.pinned && <Icon.pin size={16} className="accent-ico" />}{a.title}</h3>
                 {isStaff && <button className="link small" onClick={() => delAnn(a.id)}>usuń</button>}
               </div>
               <p className="pre">{a.body}</p>
@@ -69,7 +70,7 @@ export default function Home() {
         </section>
 
         <section className="card">
-          <div className="row between"><h2>Najbliższe terminy</h2><Link to="/kalendarz" className="small">kalendarz →</Link></div>
+          <div className="row between"><h2>Najbliższe terminy</h2><Link to="/kalendarz" className="small more-link">Kalendarz <Icon.arrowRight size={14} /></Link></div>
           {events.length === 0 && <p className="muted">Nic w kalendarzu.</p>}
           {events.map((e) => (
             <div key={e.id} className="item">
@@ -80,7 +81,7 @@ export default function Home() {
         </section>
 
         <section className="card">
-          <div className="row between"><h2>Fundusz remontowy</h2><Link to="/fundusz" className="small">szczegóły →</Link></div>
+          <div className="row between"><h2>Fundusz remontowy</h2><Link to="/fundusz" className="small more-link">Szczegóły <Icon.arrowRight size={14} /></Link></div>
           {balance && (
             <>
               <p className="big">{fmtMoney(balance.in - balance.out)}</p>
@@ -90,7 +91,7 @@ export default function Home() {
         </section>
 
         <section className="card span2">
-          <div className="row between"><h2>Sprawy w toku</h2><Link to="/sprawy" className="small">wszystkie →</Link></div>
+          <div className="row between"><h2>Sprawy w toku</h2><Link to="/sprawy" className="small more-link">Wszystkie <Icon.arrowRight size={14} /></Link></div>
           {issues.length === 0 && <p className="muted">Brak otwartych spraw.</p>}
           {issues.map((i) => (
             <Link to={`/sprawy/${i.id}`} key={i.id} className="item block">

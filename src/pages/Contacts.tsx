@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useEffect, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { supabase } from "../lib/supabase";
@@ -25,7 +26,7 @@ export default function Contacts() {
   return (
     <div className="page narrow">
       <div className="row between"><h1>Kontakty</h1>
-        {isStaff && <button className="btn primary" onClick={() => setF({ name: "", role: "", phone: "", email: "", note: "", emergency: false })}>+ Dodaj</button>}</div>
+        {isStaff && <button className="btn primary" onClick={() => setF({ name: "", role: "", phone: "", email: "", note: "", emergency: false })}><Icon.plus size={18} /> Dodaj</button>}</div>
       {f && (
         <form className="card form" onSubmit={save}>
           <input placeholder="Nazwa / osoba" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
@@ -45,7 +46,7 @@ export default function Contacts() {
             <div><b>{c.name}</b> <small className="muted">{c.role}</small>{c.note && <div className="small muted">{c.note}</div>}
               {c.email && <div className="small"><a href={`mailto:${c.email}`}>{c.email}</a></div>}</div>
             <div className="row">
-              {c.phone && <a className="btn sm" href={`tel:${c.phone.replace(/\s/g, "")}`}>📞 {c.phone}</a>}
+              {c.phone && <a className="btn sm" href={`tel:${c.phone.replace(/\s/g, "")}`}><Icon.phone size={15} /> {c.phone}</a>}
               {isStaff && <><button className="link small" onClick={() => setF(c)}>edytuj</button><button className="link small" onClick={() => del(c.id)}>usuń</button></>}
             </div>
           </div>
@@ -56,7 +57,7 @@ export default function Contacts() {
         {neighbours.map((p) => (
           <div key={p.id} className="row between item">
             <div><b>{p.full_name || p.email}</b> <span className="tag">{p.unit ?? "?"}</span></div>
-            {p.phone ? <a className="btn sm" href={`tel:${p.phone.replace(/\s/g, "")}`}>📞 {p.phone}</a> : <small className="muted">brak telefonu</small>}
+            {p.phone ? <a className="btn sm" href={`tel:${p.phone.replace(/\s/g, "")}`}><Icon.phone size={15} /> {p.phone}</a> : <small className="muted">brak telefonu</small>}
           </div>
         ))}
       </div>

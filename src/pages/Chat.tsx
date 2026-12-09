@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { fmtDateTime, supabase } from "../lib/supabase";
@@ -69,7 +70,7 @@ export default function Chat() {
       <form className="composer" onSubmit={send}>
         <textarea rows={1} placeholder="Wiadomość do wszystkich…" value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(e); } }} />
-        <button className="btn primary">Wyślij</button>
+        <button className="btn primary icon-send" aria-label="Wyślij"><Icon.send size={18} /><span>Wyślij</span></button>
       </form>
     </div>
   );

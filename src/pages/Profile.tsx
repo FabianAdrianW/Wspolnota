@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useState } from "react";
 import { useAuth } from "../lib/auth";
 import { supabase, UNITS } from "../lib/supabase";

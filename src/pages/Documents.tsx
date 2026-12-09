@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useEffect, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { fmtDate, signedUrl, supabase, uploadFile } from "../lib/supabase";
@@ -56,7 +57,7 @@ export default function Documents() {
             <h3>{v}</h3>
             {list.map((d) => (
               <div key={d.id} className="row between item">
-                <button className="link left" onClick={async () => window.open(await signedUrl(d.path))}>📄 {d.title}</button>
+                <button className="link left" onClick={async () => window.open(await signedUrl(d.path))}><Icon.doc size={17} /> {d.title}</button>
                 <small className="muted">{name(d.uploaded_by)} · {fmtDate(d.created_at)}
                   {(d.uploaded_by === me!.id || isStaff) && <button className="link tiny" onClick={() => del(d)}>usuń</button>}</small>
               </div>

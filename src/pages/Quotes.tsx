@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useEffect, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { callFn, fmtDate, fmtDateTime, fmtMoney, supabase, todayISO } from "../lib/supabase";
@@ -35,7 +36,7 @@ export default function Quotes() {
   return (
     <div className="page">
       <h1>Wyceny przeglądów</h1>
-      <p className="muted">🤖 Około miesiąc przed przeglądem automat szuka ok. 10 firm z okolicy, wysyła im prośbę o wycenę, a z odpowiedzi tworzy listę od najtańszej.
+      <p className="muted lead">Około miesiąc przed przeglądem automat szuka ok. 10 firm z okolicy, wysyła im prośbę o wycenę, a z odpowiedzi tworzy listę od najtańszej.
         Włączasz go w kalendarzu przy wydarzeniu przeglądu.</p>
 
       {isStaff && events.length > 0 && (
@@ -44,7 +45,7 @@ export default function Quotes() {
           <div className="row wrap">
             {events.map((e) => (
               <button key={e.id} className="btn sm" disabled={!!busy} onClick={() => confirm(`Wyszukać firmy i wysłać zapytania dla „${e.title}” (${fmtDate(e.starts_on)})?`) && run("start", { action: "start", event_id: e.id })}>
-                🤖 {e.title} · {fmtDate(e.starts_on)}
+                <Icon.auto size={15} /> {e.title}, {fmtDate(e.starts_on)}
               </button>
             ))}
           </div>
@@ -114,10 +115,10 @@ function Report({ round, busy, run }: { round: any; busy: string; run: (l: strin
           <p className="muted small">{round.service} · termin przeglądu {fmtDate(round.events?.starts_on)} · odpowiedzi do {fmtDate(round.reply_deadline)} · <b>{RSTATUS[round.status]}</b></p>
         </div>
         <div className="row wrap noprint">
-          <button className="btn sm" onClick={() => window.print()}>🖨 Drukuj / PDF</button>
+          <button className="btn sm" onClick={() => window.print()}><Icon.print size={15} /> Drukuj / PDF</button>
           {isStaff && <>
-            <button className="btn sm" onClick={() => setAddFirm({ name: "", phone: "", email: "" })}>+ Firma</button>
-            {rows.some((r) => r.status === "do_wyslania") && <button className="btn sm" disabled={!!busy} onClick={() => run("send", { action: "send", round_id: round.id })}>✉ Wyślij oczekujące</button>}
+            <button className="btn sm" onClick={() => setAddFirm({ name: "", phone: "", email: "" })}><Icon.plus size={15} /> Firma</button>
+            {rows.some((r) => r.status === "do_wyslania") && <button className="btn sm" disabled={!!busy} onClick={() => run("send", { action: "send", round_id: round.id })}><Icon.send size={15} /> Wyślij oczekujące</button>}
             {round.status === "wyslane" && <button className="btn sm" disabled={!!busy} onClick={() => confirm("Zamknąć zbieranie i zrobić raport teraz?") && run("close", { action: "close", round_id: round.id })}>Zamknij i zrób raport</button>}
           </>}
         </div>
@@ -141,7 +142,7 @@ function Report({ round, busy, run }: { round: any; busy: string; run: (l: strin
           {priced.map((r, i) => (
             <tr key={r.request_id} className={i === 0 ? "best" : ""}>
               <td>{i + 1}</td>
-              <td><b>{r.name}</b>{r.rating && <small className="muted"> ★{r.rating}</small>}<br /><small className="muted">{r.address}</small></td>
+              <td><b>{r.name}</b>{r.rating && <small className="rating"><Icon.star size={12} /> {r.rating}</small>}<br /><small className="muted">{r.address}</small></td>
               <td>{r.phone ? <a href={`tel:${r.phone.replace(/\s/g, "")}`}>{r.phone}</a> : "—"}</td>
               <td><b>{range(r)}</b></td>
               <td className="small">{r.price_note}</td>

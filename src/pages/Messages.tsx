@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
@@ -62,7 +63,7 @@ export default function Messages() {
       </div>
       {other ? (
         <div className="dm-convo">
-          <div className="row"><button className="link show-mobile" onClick={() => nav("/wiadomosci")}>← wróć</button><h2>{name(other)}</h2></div>
+          <div className="row"><button className="icon-btn show-mobile" aria-label="Wróć" onClick={() => nav("/wiadomosci")}><Icon.arrowLeft size={18} /></button><h2>{name(other)}</h2></div>
           <div className="chat card">
             {convo.length === 0 && <p className="muted center">Rozpocznij rozmowę — widzicie ją tylko Wy.</p>}
             {convo.map((m) => (
@@ -76,7 +77,7 @@ export default function Messages() {
           <form className="composer" onSubmit={send}>
             <textarea rows={1} placeholder="Prywatna wiadomość…" value={text} onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(e); } }} />
-            <button className="btn primary">Wyślij</button>
+            <button className="btn primary icon-send" aria-label="Wyślij"><Icon.send size={18} /><span>Wyślij</span></button>
           </form>
         </div>
       ) : (

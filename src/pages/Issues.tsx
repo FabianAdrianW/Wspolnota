@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
@@ -53,7 +54,7 @@ function IssueList() {
 
   return (
     <div className="page">
-      <div className="row between"><h1>Sprawy i usterki</h1><button className="btn primary" onClick={() => setShow(!show)}>+ Nowa</button></div>
+      <div className="row between"><h1>Sprawy i usterki</h1><button className="btn primary" onClick={() => setShow(!show)}><Icon.plus size={18} /> Nowa sprawa</button></div>
       {show && (
         <form className="card form" onSubmit={add}>
           <input placeholder="Krótki tytuł, np. „Przecieka rynna nad 3C”" required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
@@ -86,11 +87,11 @@ function IssueList() {
           const mine = i.issue_supports.some((s: any) => s.user_id === me!.id);
           return (
             <div key={i.id} className="card item-row">
-              <button className={"support" + (mine ? " on" : "")} onClick={() => toggleSupport(i)} title="Popieram">▲<b>{i.issue_supports.length}</b></button>
+              <button className={"support" + (mine ? " on" : "")} onClick={() => toggleSupport(i)} title="Popieram" aria-label="Popieram"><Icon.up size={18} /><b>{i.issue_supports.length}</b></button>
               <Link to={`/sprawy/${i.id}`} className="grow">
                 <div><span className={"prio p" + i.priority} /> <b>{i.title}</b></div>
                 <small className="muted">
-                  {CATS[i.category]} · {PRIOS[i.priority]} · {STATUSES[i.status]} · 💬 {i.issue_comments[0]?.count ?? 0} · {fmtDateTime(i.created_at)}
+                  {CATS[i.category]} · {PRIOS[i.priority]} · {STATUSES[i.status]} · {i.issue_comments[0]?.count ?? 0} kom. · {fmtDateTime(i.created_at)}
                 </small>
               </Link>
             </div>
@@ -121,8 +122,8 @@ function IssueDetail({ id }: { id: number }) {
 
   const patch = async (p: any) => {
     await supabase.from("issues").update({ ...p, updated_at: new Date().toISOString() }).eq("id", id);
-    const what = p.status ? `status → ${STATUSES[p.status]}` : `priorytet → ${PRIOS[p.priority]}`;
-    await supabase.from("issue_comments").insert({ issue_id: id, body: `ℹ️ zmienił(a) ${what}`, author: me!.id });
+    const what = p.status ? `status na „${STATUSES[p.status]}”` : `priorytet na „${PRIOS[p.priority]}”`;
+    await supabase.from("issue_comments").insert({ issue_id: id, body: `zmienił(a) ${what}`, author: me!.id });
     load();
   };
   const comment = async (e: React.FormEvent) => {
@@ -139,7 +140,7 @@ function IssueDetail({ id }: { id: number }) {
 
   return (
     <div className="page narrow">
-      <Link to="/sprawy" className="small">← Sprawy</Link>
+      <Link to="/sprawy" className="small more-link"><Icon.arrowLeft size={14} /> Sprawy</Link>
       <div className="card">
         <h1>{i.title}</h1>
         <p className="muted small">{CATS[i.category]} · zgłosił(a) {name(i.author)} · {fmtDateTime(i.created_at)} · {i.issue_supports.length} popiera</p>

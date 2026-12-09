@@ -13,8 +13,8 @@ export default defineConfig({
         short_name: "Fiołkowa",
         description: "Aplikacja wspólnoty mieszkaniowej Fiołkowa 3A–3F, Nadolice Wielkie",
         lang: "pl",
-        theme_color: "#4b3f8f",
-        background_color: "#f6f5fa",
+        theme_color: "#5B3FA0",
+        background_color: "#F3EEFB",
         display: "standalone",
         start_url: "./",
         icons: [

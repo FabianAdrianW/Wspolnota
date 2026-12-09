@@ -1,3 +1,4 @@
+import { Mark } from "../lib/icons";
 import { useState } from "react";
 import { supabase } from "../lib/supabase";
 
@@ -42,7 +43,7 @@ export default function Login() {
   return (
     <div className="auth">
       <form className="card auth-card" onSubmit={submit}>
-        <img src="icon.svg" width={56} height={56} alt="" />
+        <Mark size={60} />
         <h1>Wspólnota Fiołkowa</h1>
         <p className="muted">ul. Fiołkowa 3A–3F, Nadolice Wielkie</p>
         {mode === "signup" && (

@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { useAuth } from "../lib/auth";
@@ -12,7 +13,15 @@ const clean = (s: string, n: number) => s.normalize("NFC").replace(/\|/g, " ").s
 const qrPayload = (c: any, amount?: number | null) =>
   `|PL|${c.account_number.replace(/\D/g, "")}|${amount ? String(Math.round(amount * 100)).padStart(6, "0") : "000000"}|${clean(c.recipient_name, 20)}|${clean(c.transfer_title, 32)}|||`;
 
-function copy(t: string) { navigator.clipboard?.writeText(t); }
+function CopyBtn({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button className="icon-btn" aria-label="Kopiuj" title="Kopiuj"
+      onClick={() => { navigator.clipboard?.writeText(text); setDone(true); setTimeout(() => setDone(false), 1400); }}>
+      {done ? <Icon.check size={16} /> : <Icon.copy size={16} />}
+    </button>
+  );
+}
 
 export default function Fund() {
   const { me, isStaff, name } = useAuth();
@@ -61,8 +70,8 @@ export default function Fund() {
       <div className="row between wrap">
         <h1>Fundusz remontowy</h1>
         {isStaff && <div className="row">
-          <button className="btn" onClick={() => setNewExp({ title: "", amount: "", spent_on: todayISO(), campaign_id: "", file: null })}>+ Wydatek</button>
-          <button className="btn primary" onClick={() => setNewCamp({ title: "", description: "", target_amount: "", per_unit_amount: "", recipient_name: camps[0]?.recipient_name ?? "", account_number: camps[0]?.account_number ?? "", transfer_title: "", blik_phone: camps[0]?.blik_phone ?? "", deadline: "" })}>+ Zbiórka</button>
+          <button className="btn" onClick={() => setNewExp({ title: "", amount: "", spent_on: todayISO(), campaign_id: "", file: null })}><Icon.plus size={16} /> Wydatek</button>
+          <button className="btn primary" onClick={() => setNewCamp({ title: "", description: "", target_amount: "", per_unit_amount: "", recipient_name: camps[0]?.recipient_name ?? "", account_number: camps[0]?.account_number ?? "", transfer_title: "", blik_phone: camps[0]?.blik_phone ?? "", deadline: "" })}><Icon.plus size={18} /> Zbiórka</button>
         </div>}
       </div>
 
@@ -131,7 +140,7 @@ export default function Fund() {
         {exps.map((x) => (
           <div key={x.id} className="row between item">
             <div>{x.title} <small className="muted">· {fmtDate(x.spent_on)}</small>
-              {x.doc_path && <button className="link small" onClick={async () => window.open(await signedUrl(x.doc_path))}> 📎 dokument</button>}</div>
+              {x.doc_path && <button className="link small" onClick={async () => window.open(await signedUrl(x.doc_path))}><Icon.clip size={14} /> faktura</button>}</div>
             <b>−{fmtMoney(x.amount)}</b>
           </div>
         ))}
@@ -176,7 +185,7 @@ function Campaign({ c, pays, onChange, onEdit }: { c: any; pays: any[]; onChange
           {UNITS.map((u) => {
             const paid = pays.filter((p) => p.unit === u && p.status === "potwierdzona").reduce((s, p) => s + Number(p.amount), 0);
             const pending = pays.some((p) => p.unit === u && p.status === "zgloszona");
-            return <span key={u} className={"unit " + (paid >= c.per_unit_amount ? "ok" : pending ? "pending" : "")}>{u}<small>{paid >= c.per_unit_amount ? "✓" : pending ? "…" : fmtMoney(c.per_unit_amount - paid)}</small></span>;
+            return <span key={u} className={"unit " + (paid >= c.per_unit_amount ? "ok" : pending ? "pending" : "")}>{u}<small>{paid >= c.per_unit_amount ? "opłacone" : pending ? "w weryfikacji" : fmtMoney(c.per_unit_amount - paid)}</small></span>;
           })}
         </div>
       )}
@@ -186,12 +195,12 @@ function Campaign({ c, pays, onChange, onEdit }: { c: any; pays: any[]; onChange
           {qr && <img src={qr} alt="Kod QR do przelewu" className="qr" />}
           <div className="pay-data">
             <p className="muted small">Zeskanuj kod w aplikacji banku (opcja „Skanuj QR” / „Płatność QR”) albo skopiuj dane:</p>
-            <div className="copyrow"><small>Odbiorca</small><span>{c.recipient_name}</span><button className="link" onClick={() => copy(c.recipient_name)}>kopiuj</button></div>
-            <div className="copyrow"><small>Konto</small><span className="mono">{fmtAccount(c.account_number)}</span><button className="link" onClick={() => copy(c.account_number)}>kopiuj</button></div>
-            <div className="copyrow"><small>Tytuł</small><span>{title}</span><button className="link" onClick={() => copy(title)}>kopiuj</button></div>
-            {c.per_unit_amount && <div className="copyrow"><small>Kwota</small><span>{fmtMoney(c.per_unit_amount)}</span><button className="link" onClick={() => copy(String(c.per_unit_amount).replace(".", ","))}>kopiuj</button></div>}
-            {c.blik_phone && <div className="copyrow"><small>BLIK na telefon</small><span className="mono">{c.blik_phone}</span><button className="link" onClick={() => copy(c.blik_phone)}>kopiuj</button></div>}
-            <button className="btn primary" onClick={() => setOpen(!open)}>✓ Zapłaciłem(-am)</button>
+            <div className="copyrow"><small>Odbiorca</small><span>{c.recipient_name}</span><CopyBtn text={c.recipient_name} /></div>
+            <div className="copyrow"><small>Konto</small><span className="mono">{fmtAccount(c.account_number)}</span><CopyBtn text={c.account_number} /></div>
+            <div className="copyrow"><small>Tytuł</small><span>{title}</span><CopyBtn text={title} /></div>
+            {c.per_unit_amount && <div className="copyrow"><small>Kwota</small><span>{fmtMoney(c.per_unit_amount)}</span><CopyBtn text={String(c.per_unit_amount).replace(".", ",")} /></div>}
+            {c.blik_phone && <div className="copyrow"><small>BLIK na telefon</small><span className="mono">{c.blik_phone}</span><CopyBtn text={c.blik_phone} /></div>}
+            <button className="btn primary" onClick={() => setOpen(!open)}><Icon.check size={18} /> Zapłaciłem(-am)</button>
           </div>
         </div>
       )}

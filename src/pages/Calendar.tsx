@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { fmtDate, fmtDateTime, supabase, todayISO } from "../lib/supabase";
@@ -97,17 +98,17 @@ export default function Calendar() {
             <button className={"chip" + (view === "month" ? " on" : "")} onClick={() => setView("month")}>Miesiąc</button>
             <button className={"chip" + (view === "list" ? " on" : "")} onClick={() => setView("list")}>Lista</button>
           </div>
-          <button className="btn sm" onClick={exportIcs} title="Import do Google/Apple Calendar">⇩ .ics</button>
-          <button className="btn primary" onClick={() => setEdit(empty())}>+ Dodaj</button>
+          <button className="btn sm" onClick={exportIcs} title="Pobierz plik do Google lub Apple Calendar"><Icon.download size={16} /> Eksport</button>
+          <button className="btn primary" onClick={() => setEdit(empty())}><Icon.plus size={18} /> Dodaj</button>
         </div>
       </div>
 
       {view === "month" ? (
         <div className="card">
           <div className="row between">
-            <button className="btn sm" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>‹</button>
+            <button className="btn sm icon" aria-label="Poprzedni miesiąc" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><Icon.chevronLeft size={18} /></button>
             <h2 className="cap">{month.toLocaleDateString("pl-PL", { month: "long", year: "numeric" })}</h2>
-            <button className="btn sm" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>›</button>
+            <button className="btn sm icon" aria-label="Następny miesiąc" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><Icon.chevronRight size={18} /></button>
           </div>
           <div className="cal">
             {["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"].map((d) => <div key={d} className="cal-h">{d}</div>)}
@@ -131,7 +132,7 @@ export default function Calendar() {
               <b>{fmtDate(e.starts_on)}</b>{e.start_time && ` ${e.start_time.slice(0, 5)}`} — {e.title}
               <div className="row wrap"><span className={"tag k-" + e.kind}>{KIND_LABEL[e.kind]}</span>
                 {e.recurrence !== "none" && <span className="tag">{REC[e.recurrence]}</span>}
-                {e.auto_quotes && <span className="tag">🤖 auto-wyceny</span>}</div>
+                {e.auto_quotes && <span className="tag accent"><Icon.auto size={13} /> auto-wyceny</span>}</div>
             </button>
           ))}
         </div>
@@ -141,7 +142,7 @@ export default function Calendar() {
         <div className="card">
           <h3>Szybkie dodanie obowiązkowych przeglądów</h3>
           <div className="row wrap">
-            {PRESETS.map((p) => <button key={p.kind} className="btn sm" onClick={() => setEdit({ ...p })}>+ {p.title}</button>)}
+            {PRESETS.map((p) => <button key={p.kind} className="btn sm" onClick={() => setEdit({ ...p })}><Icon.plus size={15} /> {p.title}</button>)}
           </div>
         </div>
       )}
@@ -165,7 +166,7 @@ export default function Calendar() {
             {QUOTABLE.includes(edit.kind) && (
               <div className="box">
                 <label className="check"><input type="checkbox" checked={edit.auto_quotes} onChange={(e) => setEdit({ ...edit, auto_quotes: e.target.checked })} />
-                  🤖 Automatycznie zbierz wyceny od firm z okolicy</label>
+                  <Icon.auto size={18} className="accent-ico" /> Automatycznie zbierz wyceny od firm z okolicy</label>
                 {edit.auto_quotes && (
                   <label>Ile dni wcześniej<input type="number" min={7} max={120} value={edit.remind_days} onChange={(e) => setEdit({ ...edit, remind_days: Number(e.target.value) })} /></label>
                 )}

@@ -1,3 +1,4 @@
+import { Icon } from "../lib/icons";
 import { useEffect, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { fmtDateTime, supabase } from "../lib/supabase";
@@ -32,7 +33,7 @@ export default function Polls() {
   return (
     <div className="page narrow">
       <div className="row between"><h1>Głosowania</h1>
-        {isStaff && <button className="btn primary" onClick={() => setF({ title: "", description: "", closes_at: "", options: "Za\nPrzeciw\nWstrzymuję się" })}>+ Nowe</button>}</div>
+        {isStaff && <button className="btn primary" onClick={() => setF({ title: "", description: "", closes_at: "", options: "Za\nPrzeciw\nWstrzymuję się" })}><Icon.plus size={18} /> Nowe głosowanie</button>}</div>
       {f && (
         <form className="card form" onSubmit={create}>
           <input placeholder="Pytanie / uchwała" required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
@@ -58,7 +59,7 @@ export default function Polls() {
               return (
                 <button key={o.id} disabled={closed} className={"option" + (mine?.option_id === o.id ? " on" : "")} onClick={() => vote(p, o.id)}>
                   <div className="bar" style={{ width: pct + "%" }} />
-                  <span>{mine?.option_id === o.id ? "✓ " : ""}{o.label}</span><b>{n} · {pct}%</b>
+                  <span>{mine?.option_id === o.id && <Icon.check size={16} />}{o.label}</span><b>{n} · {pct}%</b>
                 </button>
               );
             })}

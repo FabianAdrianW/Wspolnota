@@ -1,3 +1,4 @@
+import { Icon, Mark } from "./lib/icons";
 import { HashRouter, NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./lib/auth";
 import { supabase } from "./lib/supabase";
@@ -17,16 +18,16 @@ import Members from "./pages/Members";
 import ProfilePage from "./pages/Profile";
 
 const NAV = [
-  { to: "/", label: "Start", icon: "⌂" },
-  { to: "/czat", label: "Czat", icon: "💬" },
-  { to: "/wiadomosci", label: "Prywatne", icon: "✉" },
-  { to: "/sprawy", label: "Sprawy", icon: "☑" },
-  { to: "/kalendarz", label: "Kalendarz", icon: "📅" },
-  { to: "/fundusz", label: "Fundusz", icon: "💰" },
-  { to: "/glosowania", label: "Głosowania", icon: "🗳" },
-  { to: "/wyceny", label: "Wyceny", icon: "📊" },
-  { to: "/dokumenty", label: "Dokumenty", icon: "📁" },
-  { to: "/kontakty", label: "Kontakty", icon: "☎" },
+  { to: "/", label: "Start", icon: Icon.home },
+  { to: "/czat", label: "Czat", icon: Icon.chat },
+  { to: "/wiadomosci", label: "Prywatne", icon: Icon.envelope },
+  { to: "/sprawy", label: "Sprawy", icon: Icon.issues },
+  { to: "/kalendarz", label: "Kalendarz", icon: Icon.calendar },
+  { to: "/fundusz", label: "Fundusz", icon: Icon.wallet },
+  { to: "/glosowania", label: "Głosowania", icon: Icon.ballot },
+  { to: "/wyceny", label: "Wyceny", icon: Icon.quotes },
+  { to: "/dokumenty", label: "Dokumenty", icon: Icon.folder },
+  { to: "/kontakty", label: "Kontakty", icon: Icon.phone },
 ];
 const MOBILE = ["/", "/czat", "/sprawy", "/kalendarz", "/fundusz"];
 
@@ -40,7 +41,7 @@ export default function App() {
       <div className="shell">
         <aside className="sidebar">
           <div className="brand">
-            <img src="icon.svg" alt="" width={32} height={32} />
+            <Mark size={38} />
             <div>
               <strong>Fiołkowa 3A–3F</strong>
               <small>Nadolice Wielkie</small>
@@ -49,14 +50,14 @@ export default function App() {
           <nav>
             {NAV.map((n) => (
               <NavLink key={n.to} to={n.to} end={n.to === "/"}>
-                <span className="ico">{n.icon}</span>{n.label}
+                <span className="ico"><n.icon /></span>{n.label}
               </NavLink>
             ))}
-            {isStaff && <NavLink to="/mieszkancy"><span className="ico">👥</span>Mieszkańcy</NavLink>}
+            {isStaff && <NavLink to="/mieszkancy"><span className="ico"><Icon.people /></span>Mieszkańcy</NavLink>}
           </nav>
           <div className="me">
             <NavLink to="/profil">{me?.full_name || me?.email} {me?.unit && <span className="tag">{me.unit}</span>}</NavLink>
-            <button className="link" onClick={() => supabase.auth.signOut()}>Wyloguj</button>
+            <button className="link row" onClick={() => supabase.auth.signOut()}><Icon.logout size={16} /> Wyloguj</button>
           </div>
         </aside>
 
@@ -83,19 +84,19 @@ export default function App() {
         <nav className="tabbar">
           {NAV.filter((n) => MOBILE.includes(n.to)).map((n) => (
             <NavLink key={n.to} to={n.to} end={n.to === "/"}>
-              <span className="ico">{n.icon}</span>
+              <span className="ico"><n.icon size={22} /></span>
               <small>{n.label}</small>
             </NavLink>
           ))}
           <details className="more">
-            <summary><span className="ico">☰</span><small>Więcej</small></summary>
+            <summary><span className="ico"><Icon.menu size={22} /></span><small>Więcej</small></summary>
             <div className="more-menu" onClick={(e) => (e.currentTarget.parentElement as HTMLDetailsElement).open = false}>
               {NAV.filter((n) => !MOBILE.includes(n.to)).map((n) => (
-                <NavLink key={n.to} to={n.to}>{n.icon} {n.label}</NavLink>
+                <NavLink key={n.to} to={n.to}><n.icon size={18} /> {n.label}</NavLink>
               ))}
-              {isStaff && <NavLink to="/mieszkancy">👥 Mieszkańcy</NavLink>}
-              <NavLink to="/profil">👤 Mój profil</NavLink>
-              <button className="link" onClick={() => supabase.auth.signOut()}>Wyloguj</button>
+              {isStaff && <NavLink to="/mieszkancy"><Icon.people size={18} /> Mieszkańcy</NavLink>}
+              <NavLink to="/profil"><Icon.user size={18} /> Mój profil</NavLink>
+              <button className="link" onClick={() => supabase.auth.signOut()}><Icon.logout size={18} /> Wyloguj</button>
             </div>
           </details>
         </nav>
