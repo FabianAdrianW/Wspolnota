@@ -2,9 +2,9 @@
 
 PWA (React + Vite) z backendem Supabase. Jedna aplikacja działa w przeglądarce i instaluje się na telefonie („Dodaj do ekranu głównego”).
 
-**Aplikacja:** https://fabianadrianw.github.io/Wspolnota/ (rejestracja wymaga kodu wspólnoty)
+**Wersja robocza (projekt w toku):** https://fabianadrianw.github.io/Wspolnota/ (rejestracja wymaga kodu wspólnoty)
 
-> *EN: A production app for the 6-unit housing community I live in. React + Vite PWA on Supabase (Postgres with RLS, Realtime, Storage, Edge Functions, pg_cron, Vault). Two AI parts:*
+> *EN: Work in progress — an app for the 6-unit housing community I live in. React + Vite PWA on Supabase (Postgres with RLS, Realtime, Storage, Edge Functions, pg_cron, Vault). Two AI parts:*
 > - *an **in-app assistant** with tool calling (adds events, files issues, checks the fund, sends messages) that runs with the logged-in resident's own permissions, never elevated ones;*
 > - *an **autonomous quote pipeline**: before a recurring inspection it finds local contractors, emails them for quotes, reads prices out of their free-text replies with an LLM, and reports the cheapest offer to the board — with a median/market-price fallback when nobody answers. Every action of the automation and the assistant is logged.*
 
