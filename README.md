@@ -74,7 +74,7 @@ Bez tego automat i tak działa — odpowiedź można wkleić w zakładce Wyceny 
 npm install
 npm run build      # wynik w dist/
 ```
-Push na `main` automatycznie buduje i publikuje aplikację na GitHub Pages: https://fabianadrianw.github.io/Wspolnota/ (workflow `.github/workflows/pages.yml`). Adres Supabase i klucz publiczny (publishable, bezpieczny w przeglądarce) są w `.env`.
+Push na `main` automatycznie buduje i publikuje aplikację na GitHub Pages: https://fabianadrianw.github.io/Wspolnota/ (workflow `.github/workflows/pages.yml`). Adres Supabase i klucz publiczny (publishable, bezpieczny w przeglądarce) są ustawione w workflow; lokalnie skopiuj `.env.example` do `.env`.
 
 ## Rozwój lokalny
 ```bash

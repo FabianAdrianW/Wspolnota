@@ -21,6 +21,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          # Publishable values: they end up in the browser bundle anyway.
+          VITE_SUPABASE_URL: https://drqctodgwtfphvjaunln.supabase.co
+          VITE_SUPABASE_KEY: sb_publishable_PYi7k1kT22zYkAW51Ay5jg_htO9rt7E
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
