@@ -15,6 +15,7 @@ export const KIND_LABEL: Record<string, string> = {
 };
 const REC: Record<string, string> = { none: "Jednorazowo", yearly: "Co roku", "5y": "Co 5 lat" };
 const QUOTABLE = ["przeglad_kominiarski", "przeglad_gazowy", "przeglad_elektryczny", "przeglad_budowlany"];
+const AUTO_QUOTES = ["przeglad_kominiarski", "przeglad_gazowy"];
 
 type Ev = {
   id?: number; title: string; description: string; starts_on: string; start_time: string | null;
@@ -30,7 +31,7 @@ const PRESETS: Ev[] = [
 ];
 
 export default function Calendar() {
-  const { me, name } = useAuth();
+  const { me, name, isStaff } = useAuth();
   const [events, setEvents] = useState<Ev[]>([]);
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [edit, setEdit] = useState<Ev | null>(null);
@@ -163,12 +164,20 @@ export default function Calendar() {
                 {Object.entries(REC).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
             </div>
             <textarea placeholder="Opis (opcjonalnie)" rows={2} value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} />
-            {QUOTABLE.includes(edit.kind) && (
+            {AUTO_QUOTES.includes(edit.kind) && (
               <div className="box">
-                <label className="check"><input type="checkbox" checked={edit.auto_quotes} onChange={(e) => setEdit({ ...edit, auto_quotes: e.target.checked })} />
-                  <Icon.auto size={18} className="accent-ico" /> Automatycznie zbierz wyceny od firm z okolicy</label>
-                {edit.auto_quotes && (
-                  <label>Ile dni wcześniej<input type="number" min={7} max={120} value={edit.remind_days} onChange={(e) => setEdit({ ...edit, remind_days: Number(e.target.value) })} /></label>
+                {isStaff ? (
+                  <>
+                    <label className="check"><input type="checkbox" checked={edit.auto_quotes} onChange={(e) => setEdit({ ...edit, auto_quotes: e.target.checked })} />
+                      <Icon.auto size={18} className="accent-ico" /> Automatycznie zbierz wyceny od firm z okolicy</label>
+                    {edit.auto_quotes && (
+                      <label>Ile dni wcześniej<input type="number" min={7} max={120} value={edit.remind_days} onChange={(e) => setEdit({ ...edit, remind_days: Number(e.target.value) })} /></label>
+                    )}
+                  </>
+                ) : (
+                  <p className="muted small" style={{ margin: 0 }}>
+                    {edit.auto_quotes ? "Automatyczne wyceny są włączone przez zarząd." : "Automatyczne wyceny może włączyć zarząd."}
+                  </p>
                 )}
               </div>
             )}

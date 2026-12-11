@@ -28,7 +28,7 @@ export default function Quotes() {
     const { data } = await supabase.from("quote_rounds").select("*, events(title,starts_on,kind)").order("created_at", { ascending: false });
     setRounds(data ?? []);
     if (!sel && data?.length) setSel(data[0].id);
-    const { data: ev } = await supabase.from("events").select("*").in("kind", ["przeglad_kominiarski", "przeglad_gazowy", "przeglad_elektryczny", "przeglad_budowlany"]).gte("starts_on", todayISO()).order("starts_on");
+    const { data: ev } = await supabase.from("events").select("*").in("kind", ["przeglad_kominiarski", "przeglad_gazowy"]).gte("starts_on", todayISO()).order("starts_on");
     setEvents(ev ?? []);
   };
   useEffect(() => { load(); }, []);
