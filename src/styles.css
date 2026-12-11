@@ -395,3 +395,6 @@ small.block, .block { display: block; }
 .brand > div { min-width: 0; } .brand strong, .brand small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 860px) { .report-table { min-width: 680px; } .report-table .c-firm { width: 34%; } }
 @media print { .report-table { min-width: 0; } .report-table .c-act { display: none; } }
+
+.verified { display: block; color: var(--leaf); font-size: .74rem; margin-top: .15rem; }
+.verified svg { vertical-align: -2px; }

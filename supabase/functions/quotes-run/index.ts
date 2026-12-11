@@ -28,23 +28,30 @@ async function authorize(req: Request) {
 // ---------- Wyszukiwanie firm ----------
 type Firm = {
   name: string; phone?: string; email?: string; website?: string; address?: string; place_id: string; rating?: number;
-  email_source?: string;
+  email_source?: string; operational?: boolean; active_hint?: boolean; site_alive?: boolean; mx_ok?: boolean;
+  checks?: string[]; score?: number;
 };
 
-const AREAS_EXTRA = ["Wrocław", "Jelcz-Laskowice", "Oława", "Czernica"];
+const TARGET = 20;
+const AREAS = (area: string) => [area, "Wrocław", "Oława", "Jelcz-Laskowice", "Siechnice", "powiat wrocławski"];
+
+function hostOf(u?: string) {
+  if (!u) return "";
+  try { return new URL(u.startsWith("http") ? u : "https://" + u).hostname.replace(/^www\./, ""); } catch { return ""; }
+}
 
 async function searchCandidates(kind: string, area: string): Promise<Firm[]> {
   const base = SERVICES[kind]?.query ?? kind;
   const gkey = env("GOOGLE_PLACES_KEY");
   const found = new Map<string, Firm>();
   const add = (f: Firm) => {
-    let k = f.name.toLowerCase().replace(/\W+/g, "");
-    try { if (f.website) k = new URL(f.website.startsWith("http") ? f.website : "https://" + f.website).hostname.replace(/^www\./, ""); } catch { /* */ }
-    if (!found.has(k)) found.set(k, f);
+    const k = hostOf(f.website) || f.name.toLowerCase().replace(/\W+/g, "");
+    const prev = found.get(k);
+    if (!prev) found.set(k, f);
+    else { prev.email ??= f.email; prev.phone ??= f.phone; prev.address ??= f.address; prev.operational ||= f.operational; }
   };
   if (gkey) {
-    for (const where of [area, ...AREAS_EXTRA]) {
-      if (found.size >= 30) break;
+    await Promise.all(AREAS(area).map(async (where) => {
       const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
         method: "POST",
         headers: {
@@ -53,30 +60,38 @@ async function searchCandidates(kind: string, area: string): Promise<Firm[]> {
         },
         body: JSON.stringify({ textQuery: `${base} ${where}`, languageCode: "pl", regionCode: "PL", pageSize: 20 }),
       });
-      if (!r.ok) throw new Error(`Google Places ${r.status}: ${await r.text()}`);
+      if (!r.ok) return;
       const d = await r.json();
       for (const p of d.places ?? []) {
-        if (p.businessStatus === "CLOSED_PERMANENTLY") continue;
-        add({ name: p.displayName?.text ?? "?", phone: p.nationalPhoneNumber, website: p.websiteUri, address: p.formattedAddress, rating: p.rating, place_id: p.id });
+        if (p.businessStatus && p.businessStatus !== "OPERATIONAL") continue; // zamknięte na stałe / tymczasowo
+        add({ name: p.displayName?.text ?? "?", phone: p.nationalPhoneNumber, website: p.websiteUri, address: p.formattedAddress,
+          rating: p.rating, place_id: p.id, operational: p.businessStatus === "OPERATIONAL" });
       }
-    }
-  } else {
-    const out = await llm([
-      {
-        role: "system",
-        content:
-          'Zwracasz wyłącznie JSON: {"firms":[{"name":"","phone":"","email":"","website":"","address":""}]}. ' +
-          "Tylko realnie istniejące firmy z wyników wyszukiwania. Szczególnie szukaj adresów e-mail i telefonów (strona firmy, panoramafirm.pl, pkt.pl, Google, Facebook). " +
-          "Nie zmyślaj — puste pole, jeśli nie znalazłeś.",
-      },
-      { role: "user", content: `Znajdź 20 firm świadczących usługę: ${SERVICES[kind]?.label ?? kind}, w okolicy: ${area} (także Wrocław i okolice do 30 km). Podaj e-mail i telefon każdej.` },
-    ], { online: true, json: true });
-    for (const f of parseJson<{ firms: Firm[] }>(out)?.firms ?? []) {
-      if (!f.name) continue;
-      add({ ...f, email: validEmail(f.email) ? f.email!.toLowerCase() : undefined, email_source: f.email ? "wyszukiwarka" : undefined,
-        place_id: "web:" + f.name.toLowerCase().replace(/\W+/g, "-").slice(0, 60) });
-    }
+    }));
   }
+  // Wyszukiwanie w sieci (zawsze — uzupełnia Google o firmy z e-mailem w katalogach)
+  await Promise.all(AREAS(area).map(async (where) => {
+    try {
+      const out = await llm([
+        {
+          role: "system",
+          content:
+            'Zwracasz wyłącznie JSON: {"firms":[{"name":"","email":"","phone":"","website":"","address":"","active":true,"evidence":""}]}. ' +
+            "Tylko realnie istniejące, działające firmy z wyników wyszukiwania (strona firmy, panoramafirm.pl, pkt.pl, aleo.com, Google, Facebook). " +
+            "active=false jeśli są oznaki zamknięcia lub likwidacji. evidence: skąd wiesz, że działa (np. aktualna strona, wpis w CEIDG/KRS, opinie z ostatniego roku). " +
+            "Priorytet: firmy z adresem e-mail. Nie zmyślaj — puste pole, jeśli nie znalazłeś.",
+        },
+        { role: "user", content: `Znajdź 15 firm: ${SERVICES[kind]?.label ?? kind} — okolica: ${where}. Podaj e-mail, telefon, stronę i adres każdej.` },
+      ], { online: true, json: true });
+      for (const f of parseJson<{ firms: (Firm & { active?: boolean })[] }>(out)?.firms ?? []) {
+        if (!f.name || f.active === false) continue;
+        add({
+          ...f, email: validEmail(f.email) ? f.email!.toLowerCase() : undefined, email_source: validEmail(f.email) ? "wyszukiwarka" : undefined,
+          active_hint: f.active === true, place_id: "web:" + (hostOf(f.website) || f.name.toLowerCase().replace(/\W+/g, "-").slice(0, 60)),
+        });
+      }
+    } catch { /* jedno wyszukiwanie może się nie udać */ }
+  }));
   return [...found.values()];
 }
 
@@ -122,11 +137,14 @@ function rankEmails(emails: string[], host: string) {
   const score = (e: string) => (e.endsWith("@" + host) ? 4 : 0) + (/^(biuro|kontakt|info|office|zapytania|oferty)@/.test(e) ? 2 : 0) - (/^(noreply|no-reply|admin|webmaster)@/.test(e) ? 5 : 0);
   return [...new Set(emails)].sort((a, b) => score(b) - score(a));
 }
-async function scrapeContact(site: string): Promise<{ email?: string; phone?: string }> {
+const PARKED = /domena (jest )?na sprzeda|domain (is )?for sale|this domain|parked|strona w budowie|under construction|konto zostało zawieszone|account suspended/i;
+async function scrapeContact(site: string): Promise<{ email?: string; phone?: string; alive: boolean }> {
   let base: URL;
-  try { base = new URL(site.startsWith("http") ? site : "https://" + site); } catch { return {}; }
+  try { base = new URL(site.startsWith("http") ? site : "https://" + site); } catch { return { alive: false }; }
   const host = base.hostname.replace(/^www\./, "");
   const home = await fetchHtml(base.origin + base.pathname);
+  const alive = home.length > 500 && !PARKED.test(home.slice(0, 20000));
+  if (!alive) return { alive: false };
   let emails = extractEmails(home);
   let phone = extractPhone(home);
   if (!emails.length) {
@@ -144,7 +162,7 @@ async function scrapeContact(site: string): Promise<{ email?: string; phone?: st
       if (emails.length) break;
     }
   }
-  return { email: rankEmails(emails, host)[0], phone };
+  return { email: rankEmails(emails, host)[0], phone, alive };
 }
 async function searchEmailWeb(f: Firm, area: string): Promise<string | undefined> {
   try {
@@ -156,30 +174,76 @@ async function searchEmailWeb(f: Firm, area: string): Promise<string | undefined
     return validEmail(e) ? e.toLowerCase() : undefined;
   } catch { return undefined; }
 }
-// Uzupełnia e-mail/telefon: strona firmy (kilka podstron, ukryte adresy), potem wyszukiwarka (limitowana)
-async function enrich(firms: Firm[], area: string, webLimit = 6) {
+// Czy domena e-maila ma serwer poczty (MX) — inaczej mail na pewno nie dojdzie
+const mxCache = new Map<string, boolean>();
+async function hasMx(email: string) {
+  const d = email.split("@")[1];
+  if (mxCache.has(d)) return mxCache.get(d)!;
+  let ok = false;
+  try {
+    const r = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(d)}&type=MX`, { signal: AbortSignal.timeout(5000) });
+    const j = await r.json();
+    ok = (j.Answer ?? []).some((a: any) => a.type === 15);
+  } catch { ok = true; } // przy błędzie DNS nie odrzucamy
+  mxCache.set(d, ok);
+  return ok;
+}
+// Uzupełnia kontakt i weryfikuje: strona działa, firma nie zamknięta, skrzynka istnieje
+async function enrich(firms: Firm[], area: string, webLimit = 10) {
   await Promise.all(firms.map(async (f) => {
-    if (f.website && (!f.email || !f.phone)) {
+    if (f.website) {
       const c = await scrapeContact(f.website);
+      f.site_alive = c.alive;
       if (!f.email && c.email) { f.email = c.email; f.email_source = "strona www"; }
       f.phone ??= c.phone;
     }
   }));
-  const missing = firms.filter((f) => !f.email).slice(0, webLimit);
+  const missing = firms.filter((f) => !f.email && (f.site_alive || f.operational || f.active_hint)).slice(0, webLimit);
   await Promise.all(missing.map(async (f) => {
     const e = await searchEmailWeb(f, area);
     if (e) { f.email = e; f.email_source = "wyszukiwarka"; }
   }));
+  await Promise.all(firms.filter((f) => f.email).map(async (f) => { f.mx_ok = await hasMx(f.email!); }));
+  for (const f of firms) {
+    const c: string[] = [];
+    if (f.operational) c.push("działa wg Google");
+    if (f.site_alive) c.push("strona działa");
+    if (f.active_hint) c.push("aktywna wg wyszukiwarki");
+    if (f.mx_ok) c.push("skrzynka e-mail istnieje");
+    if (f.email && hostOf(f.website) && f.email.endsWith("@" + hostOf(f.website))) c.push("e-mail z domeny firmy");
+    f.checks = c;
+    f.score = (f.operational ? 2 : 0) + (f.site_alive ? 2 : 0) + (f.active_hint ? 1 : 0) + (c.includes("e-mail z domeny firmy") ? 1 : 0) + (f.email_source === "strona www" ? 1 : 0);
+  }
+}
+const verified = (f: Firm) => !!f.email && f.mx_ok !== false && (f.operational || f.site_alive || f.active_hint);
+
+async function findFirms(kind: string, area: string, limit = TARGET, exclude: { emails?: Set<string>; places?: Set<string> } = {}) {
+  const all = (await searchCandidates(kind, area))
+    .filter((f) => !exclude.places?.has(f.place_id) && !(f.email && exclude.emails?.has(f.email)))
+    .slice(0, 50);
+  await enrich(all, area);
+  const ok = all.filter(verified).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  const seen = new Set<string>(exclude.emails ?? []);
+  const unique = ok.filter((f) => !seen.has(f.email!) && seen.add(f.email!));
+  const rejected = all.filter((f) => !verified(f)).map((f) => ({
+    name: f.name, reason: !f.email ? "brak e-maila" : f.mx_ok === false ? "skrzynka e-mail nie istnieje" : "brak potwierdzenia, że działa",
+  }));
+  return { firms: unique.slice(0, limit), rejected, candidates: all.length };
 }
 
-async function findFirms(kind: string, area: string, limit = 10) {
-  const all = (await searchCandidates(kind, area)).slice(0, 25);
-  await enrich(all, area);
-  const withMail = all.filter((f) => f.email);
-  // jeden adres = jedna firma
-  const seen = new Set<string>();
-  const unique = withMail.filter((f) => !seen.has(f.email!) && seen.add(f.email!));
-  return { firms: unique.slice(0, limit), dropped: all.filter((f) => !f.email).map((f) => f.name), candidates: all.length };
+async function saveFirms(roundId: number, kind: string, firms: Firm[]) {
+  for (const f of firms) {
+    const { data: firm } = await db.from("firms").upsert({
+      name: f.name, phone: f.phone ?? null, email: f.email ?? null, website: f.website ?? null, address: f.address ?? null,
+      place_id: f.place_id, rating: f.rating ?? null, services: [kind], verification: (f.checks ?? []).join(" · ") || null,
+    }, { onConflict: "place_id" }).select().single();
+    if (firm) {
+      await db.from("quote_requests").upsert({
+        round_id: roundId, firm_id: firm.id, status: "do_wyslania",
+        price_note: f.email_source === "wyszukiwarka" ? "E-mail znaleziony w wyszukiwarce" : null,
+      }, { onConflict: "round_id,firm_id" });
+    }
+  }
 }
 
 // ---------- Runda wycen ----------
@@ -194,23 +258,12 @@ async function startRound(eventId: number) {
   }).select().single();
   if (error) throw error;
   try {
-    const { firms, dropped, candidates } = await findFirms(ev.kind, s.quotes_search_area || "Wrocław");
-    if (!firms.length) throw new Error(`Nie znaleziono żadnej firmy z adresem e-mail (sprawdzono ${candidates}).`);
-    for (const f of firms) {
-      const { data: firm } = await db.from("firms").upsert({
-        name: f.name, phone: f.phone ?? null, email: f.email ?? null, website: f.website ?? null,
-        address: f.address ?? null, place_id: f.place_id, rating: f.rating ?? null, services: [ev.kind],
-      }, { onConflict: "place_id" }).select().single();
-      if (firm) {
-        await db.from("quote_requests").upsert({
-          round_id: round.id, firm_id: firm.id, status: "do_wyslania",
-          price_note: f.email_source === "wyszukiwarka" ? "E-mail znaleziony w wyszukiwarce" : null,
-        }, { onConflict: "round_id,firm_id" });
-      }
-    }
-    await db.from("quote_rounds").update({ log: `Sprawdzono ${candidates} firm, z e-mailem: ${firms.length}` }).eq("id", round.id);
-    await log("quotes", true, `Runda ${round.id}: sprawdzono ${candidates} firm, ${firms.length} z e-mailem (pominięto ${dropped.length} bez e-maila) — ${service}`,
-      { round_id: round.id, firms: firms.map((f) => ({ name: f.name, email: f.email, source: f.email_source ?? "wyszukiwanie", phone: f.phone ?? null })), dropped });
+    const { firms, rejected, candidates } = await findFirms(ev.kind, s.quotes_search_area || "Wrocław");
+    if (!firms.length) throw new Error(`Nie znaleziono żadnej zweryfikowanej firmy z adresem e-mail (sprawdzono ${candidates}).`);
+    await saveFirms(round.id, ev.kind, firms);
+    await db.from("quote_rounds").update({ log: `Sprawdzono ${candidates} firm, zweryfikowane z e-mailem: ${firms.length}` }).eq("id", round.id);
+    await log("quotes", true, `Runda ${round.id}: sprawdzono ${candidates} firm, ${firms.length} zweryfikowanych z e-mailem (odrzucono ${rejected.length}) — ${service}`,
+      { round_id: round.id, firms: firms.map((f) => ({ name: f.name, email: f.email, checks: f.checks, source: f.email_source ?? "wyszukiwanie" })), rejected });
     await sendRound(round.id);
   } catch (e) {
     await db.from("quote_rounds").update({ status: "blad", log: String(e) }).eq("id", round.id);
@@ -255,6 +308,22 @@ async function sendRound(roundId: number) {
     status: "wyslane",
     log: `${round.log}\nWysłano: ${sent}, błędy: ${failed}`.trim(),
   }).eq("id", roundId);
+}
+
+// Dobiera firmy do istniejącej rundy, aż będzie ok. 20 z e-mailem
+async function expandRound(roundId: number) {
+  const s = await settings();
+  const { data: round } = await db.from("quote_rounds").select("*, events(kind)").eq("id", roundId).single();
+  const { data: reqs } = await db.from("quote_requests").select("status, firms(email, place_id)").eq("round_id", roundId);
+  const emails = new Set<string>((reqs ?? []).map((r: any) => r.firms?.email).filter(Boolean));
+  const places = new Set<string>((reqs ?? []).map((r: any) => r.firms?.place_id).filter(Boolean));
+  const need = Math.max(0, TARGET - emails.size);
+  if (!need) return { added: 0, total: emails.size };
+  const { firms, rejected, candidates } = await findFirms(round.events?.kind ?? "przeglad_kominiarski", s.quotes_search_area || "Wrocław", need, { emails, places });
+  await saveFirms(roundId, round.events?.kind ?? "przeglad_kominiarski", firms);
+  await log("quotes", true, `Runda ${roundId}: dobrano ${firms.length} firm (sprawdzono ${candidates}, odrzucono ${rejected.length})`,
+    { round_id: roundId, added: firms.map((f) => ({ name: f.name, email: f.email, checks: f.checks })), rejected });
+  return { added: firms.length, total: emails.size + firms.length };
 }
 
 // Dla istniejącej rundy: szuka e-maili dokładniej; firmy bez e-maila usuwa z rundy
@@ -438,6 +507,7 @@ Deno.serve(async (req) => {
       case "send": await sendRound(Number(body.round_id)); return json({ ok: true });
       case "close": await closeRound(Number(body.round_id)); return json({ ok: true });
       case "enrich": return json({ ok: true, ...(await enrichRound(Number(body.round_id))) });
+      case "expand": return json({ ok: true, ...(await expandRound(Number(body.round_id))) });
       case "parse": {
         const { data: r } = await db.from("quote_requests").select("*, quote_rounds(service)").eq("id", body.request_id).single();
         if (!r) return json({ error: "Brak zapytania" }, 404);

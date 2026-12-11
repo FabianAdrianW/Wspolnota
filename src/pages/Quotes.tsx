@@ -38,6 +38,7 @@ export default function Quotes() {
     try {
       const r = await callFn("quotes-run", body);
       if (r?.round_id) setSel(r.round_id);
+      if (body.action === "expand") alert(`Dobrano ${r.added} sprawdzonych firm. Razem w rundzie: ${r.total}.${r.added ? " Kliknij „Wyślij oczekujące”, aby wysłać do nich zapytania." : ""}`);
       if (body.action === "enrich") alert(`Znaleziono e-maile: ${r.found}. Usunięto firm bez e-maila: ${r.removed}.${r.found ? " Kliknij „Wyślij oczekujące”, aby wysłać do nich zapytania." : ""}`);
     } catch (e: any) { alert("Błąd: " + e.message); }
     setBusy(""); load();
@@ -47,7 +48,7 @@ export default function Quotes() {
   return (
     <div className="page">
       <h1>Wyceny przeglądów</h1>
-      <p className="muted lead">Około miesiąc przed przeglądem automat sprawdza ok. 25 firm z okolicy, wybiera do 10 z adresem e-mail, wysyła im prośbę o wycenę, a z odpowiedzi tworzy listę od najtańszej.
+      <p className="muted lead">Około miesiąc przed przeglądem automat sprawdza do 50 firm z okolicy, weryfikuje czy działają, wybiera ok. 20 z działającym adresem e-mail, wysyła im prośbę o wycenę, a z odpowiedzi tworzy listę od najtańszej.
         Włączasz go w kalendarzu przy wydarzeniu przeglądu.</p>
 
       {isStaff && events.length > 0 && (
@@ -129,12 +130,15 @@ function Report({ round, busy, run }: { round: any; busy: string; run: (l: strin
       <div className="row between wrap">
         <div>
           <h2>{round.events?.title ?? round.service}</h2>
-          <p className="muted small meta">{round.service} · termin przeglądu {fmtDate(round.events?.starts_on)} · odpowiedzi do {fmtDate(round.reply_deadline)} · <b>{RSTATUS[round.status]}</b></p>
+          <p className="muted small meta">{rows.filter((r) => r.email).length} firm z e-mailem · {round.service} · termin przeglądu {fmtDate(round.events?.starts_on)} · odpowiedzi do {fmtDate(round.reply_deadline)} · <b>{RSTATUS[round.status]}</b></p>
         </div>
         <div className="row wrap noprint">
           <button className="btn sm" onClick={() => window.print()}><Icon.print size={15} /> Drukuj / PDF</button>
           {isStaff && <>
             <button className="btn sm" onClick={() => setAddFirm({ name: "", phone: "", email: "" })}><Icon.plus size={15} /> Firma</button>
+            {rows.filter((r) => r.email).length < 20 && <button className="btn sm" disabled={!!busy}
+              onClick={() => confirm(`W rundzie jest ${rows.filter((r) => r.email).length} firm z e-mailem. Dobrać sprawdzone firmy do 20? Trwa to do 2 minut.`) && run("expand", { action: "expand", round_id: round.id })}>
+              <Icon.plus size={15} /> {busy === "expand" ? "Szukam firm…" : "Dobierz firmy (do 20)"}</button>}
             {rows.some((r) => r.status === "brak_emaila") && <button className="btn sm" disabled={!!busy}
               onClick={() => confirm("Poszukać dokładniej e-maili firm bez adresu? Firmy, dla których nie znajdę e-maila, zostaną usunięte z tej rundy.") && run("enrich", { action: "enrich", round_id: round.id })}>
               <Icon.auto size={15} /> {busy === "enrich" ? "Szukam…" : "Szukaj e-maili dokładniej"}</button>}
@@ -175,7 +179,7 @@ function Report({ round, busy, run }: { round: any; busy: string; run: (l: strin
           {priced.map((r, i) => (
             <tr key={r.request_id} className={i === 0 ? "best" : ""}>
               <td>{i + 1}</td>
-              <td><b className="clamp-2" title={r.name}>{r.name}</b>{r.rating && <small className="rating"><Icon.star size={12} /> {r.rating}</small>}{r.address && <small className="muted clamp-2" title={r.address}>{r.address}</small>}</td>
+              <td><b className="clamp-2" title={r.name}>{r.name}</b>{r.rating && <small className="rating"><Icon.star size={12} /> {r.rating}</small>}{r.address && <small className="muted clamp-2" title={r.address}>{r.address}</small>}{r.verification && <small className="verified clamp-2" title={r.verification}><Icon.check size={12} /> {r.verification}</small>}</td>
               <td>{r.phone ? <a href={`tel:${r.phone.replace(/\s/g, "")}`}>{r.phone}</a> : "—"}</td>
               <td><b>{range(r)}</b></td>
               <td className="small"><span className="clamp-3" title={r.price_note ?? ""}>{friendlyNote(r.price_note)}</span></td>
@@ -191,6 +195,7 @@ function Report({ round, busy, run }: { round: any; busy: string; run: (l: strin
               <td>
                 <b className="clamp-2" title={r.name}>{r.name}</b>
                 {r.address && <small className="muted clamp-2" title={r.address}>{r.address}</small>}
+                {r.verification && <small className="verified clamp-2" title={r.verification}><Icon.check size={12} /> {r.verification}</small>}
                 {r.website && <a href={r.website} target="_blank" rel="noreferrer" className="small">strona www</a>}
               </td>
               <td>{r.phone ? <a href={`tel:${r.phone.replace(/\s/g, "")}`}>{r.phone}</a> : "—"}</td>
