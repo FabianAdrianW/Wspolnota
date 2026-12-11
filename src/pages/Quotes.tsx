@@ -38,6 +38,7 @@ export default function Quotes() {
     try {
       const r = await callFn("quotes-run", body);
       if (r?.round_id) setSel(r.round_id);
+      if (body.action === "enrich") alert(`Znaleziono e-maile: ${r.found}. Usunięto firm bez e-maila: ${r.removed}.${r.found ? " Kliknij „Wyślij oczekujące”, aby wysłać do nich zapytania." : ""}`);
     } catch (e: any) { alert("Błąd: " + e.message); }
     setBusy(""); load();
   };
@@ -46,7 +47,7 @@ export default function Quotes() {
   return (
     <div className="page">
       <h1>Wyceny przeglądów</h1>
-      <p className="muted lead">Około miesiąc przed przeglądem automat szuka ok. 10 firm z okolicy, wysyła im prośbę o wycenę, a z odpowiedzi tworzy listę od najtańszej.
+      <p className="muted lead">Około miesiąc przed przeglądem automat sprawdza ok. 25 firm z okolicy, wybiera do 10 z adresem e-mail, wysyła im prośbę o wycenę, a z odpowiedzi tworzy listę od najtańszej.
         Włączasz go w kalendarzu przy wydarzeniu przeglądu.</p>
 
       {isStaff && events.length > 0 && (
@@ -134,6 +135,9 @@ function Report({ round, busy, run }: { round: any; busy: string; run: (l: strin
           <button className="btn sm" onClick={() => window.print()}><Icon.print size={15} /> Drukuj / PDF</button>
           {isStaff && <>
             <button className="btn sm" onClick={() => setAddFirm({ name: "", phone: "", email: "" })}><Icon.plus size={15} /> Firma</button>
+            {rows.some((r) => r.status === "brak_emaila") && <button className="btn sm" disabled={!!busy}
+              onClick={() => confirm("Poszukać dokładniej e-maili firm bez adresu? Firmy, dla których nie znajdę e-maila, zostaną usunięte z tej rundy.") && run("enrich", { action: "enrich", round_id: round.id })}>
+              <Icon.auto size={15} /> {busy === "enrich" ? "Szukam…" : "Szukaj e-maili dokładniej"}</button>}
             {sendErrors.length > 0 && <button className="btn sm" disabled={!!busy} onClick={retry}><Icon.refresh size={15} /> Ponów nieudane</button>}
             {rows.some((r) => r.status === "do_wyslania") && <button className="btn sm" disabled={!!busy} onClick={() => run("send", { action: "send", round_id: round.id })}><Icon.send size={15} /> Wyślij oczekujące</button>}
             {round.status === "wyslane" && <button className="btn sm" disabled={!!busy} onClick={() => confirm("Zamknąć zbieranie i zrobić raport teraz?") && run("close", { action: "close", round_id: round.id })}>Zamknij i zrób raport</button>}
