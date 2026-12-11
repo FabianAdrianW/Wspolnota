@@ -91,6 +91,20 @@ export async function parseQuote(text: string, service: string, units: number) {
 export async function sendMail(to: string | string[], subject: string, text: string) {
   const key = env("RESEND_API_KEY");
   if (!key) throw new Error("Brak RESEND_API_KEY");
+  // TRYB TESTOWY: każdy mail trafia do administratora zamiast do adresata
+  const s = await settings();
+  if (s.test_mode !== "0") {
+    let admin = s.test_email;
+    if (!admin) {
+      const { data } = await db.from("profiles").select("email").eq("role", "admin").limit(1).maybeSingle();
+      admin = data?.email ?? "";
+    }
+    if (!admin) throw new Error("Tryb testowy: brak adresu administratora");
+    const orig = (Array.isArray(to) ? to : [to]).join(", ");
+    text = `[TRYB TESTOWY — ten mail normalnie trafiłby do: ${orig}]\n\n` + text;
+    subject = `[TEST] ${subject}`;
+    to = admin;
+  }
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },

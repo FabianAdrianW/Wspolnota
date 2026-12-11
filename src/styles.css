@@ -362,3 +362,7 @@ details summary { cursor: pointer; color: var(--violet); font-weight: 600; margi
   .ai-panel { right: 10px; left: 10px; width: auto; bottom: calc(10px + env(safe-area-inset-bottom)); height: calc(100vh - 80px); z-index: 60; }
 }
 @media print { .ai-fab, .ai-panel { display: none !important; } }
+
+.dot.warn { background: var(--pollen); box-shadow: 0 0 0 4px rgba(233, 185, 73, .2); }
+.testmode.on { border-left: 4px solid var(--pollen); }
+.testmode.off { border-left: 4px solid var(--leaf); }
