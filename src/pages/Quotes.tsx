@@ -17,6 +17,57 @@ export function friendlyNote(note?: string | null): string | null {
   return note;
 }
 
+// Rozbija pole telefonu („+48 795 825 444 (mobile), +48 … (biuro)”) na osobne numery
+export function Phones({ value }: { value?: string | null }) {
+  if (!value) return <>—</>;
+  const parts = value.split(/[,;/]|\s+lub\s+/).map((p) => p.trim()).filter(Boolean).slice(0, 2);
+  return (
+    <span className="phones">
+      {parts.map((p, i) => {
+        const digits = p.replace(/[^\d+]/g, "");
+        const label = p.match(/\(([^)]+)\)/)?.[1];
+        const num = p.replace(/\([^)]*\)/g, "").trim();
+        return (
+          <span key={i} className="phone">
+            {digits.length >= 9 ? <a href={`tel:${digits}`}>{num}</a> : num}
+            {label && <small className="muted"> {label}</small>}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+// Dokładnie ta sama treść, którą automat wysyła do firm (supabase/functions/quotes-run → sendRound)
+function MailPreview({ round, settings }: { round: any; settings: Record<string, string> }) {
+  const text = [
+    "Dzień dobry,",
+    "",
+    `w imieniu ${settings.community_name} (${settings.community_address}) prosimy o wycenę usługi: ${round.service}.`,
+    "",
+    `Zakres: ${settings.units_count || 6} lokali w zabudowie wielorodzinnej (3 budynki), instalacje indywidualne w każdym lokalu.`,
+    round.events?.starts_on ? `Preferowany termin: okolice ${round.events.starts_on}.` : "",
+    `Prosimy o odpowiedź do ${round.reply_deadline} z ceną brutto (za lokal i łącznie), wolnymi terminami i informacją, czy wystawiają Państwo protokół.`,
+    "",
+    "Prosimy odpowiedzieć na tę wiadomość bez zmiany tematu.",
+    "",
+    "Z poważaniem,",
+    settings.community_name,
+  ].join("\n");
+  return (
+    <details className="mail-preview noprint">
+      <summary>Podgląd maila wysyłanego do firm</summary>
+      <div className="mail">
+        <div className="mail-head">
+          <div><small>Temat</small><b>Prośba o wycenę: {round.service} – {settings.community_address} [WYC-xxxxxxxx]</b></div>
+          <div><small>Do</small>adres e-mail firmy (w trybie testowym: Ty, z dopiskiem [TEST])</div>
+        </div>
+        <pre className="mail-body">{text}</pre>
+      </div>
+    </details>
+  );
+}
+
 export default function Quotes() {
   const { isStaff } = useAuth();
   const [rounds, setRounds] = useState<any[]>([]);
@@ -87,9 +138,12 @@ function Report({ round, busy, run }: { round: any; busy: string; run: (l: strin
   const [manual, setManual] = useState<{ id: number; price_min: string; price_max: string; price_note: string } | null>(null);
   const [addFirm, setAddFirm] = useState<any | null>(null);
 
+  const [settings, setSettings] = useState<Record<string, string>>({});
   const load = async () => {
     const { data } = await supabase.from("quote_report").select("*").eq("round_id", round.id);
     setRows(data ?? []);
+    const { data: st } = await supabase.from("settings").select("key,value");
+    setSettings(Object.fromEntries((st ?? []).map((x) => [x.key, x.value])));
   };
   useEffect(() => { load(); }, [round.id, round.status, busy]);
 
@@ -169,6 +223,8 @@ function Report({ round, busy, run }: { round: any; busy: string; run: (l: strin
         </div>
       )}
 
+      <MailPreview round={round} settings={settings} />
+
       <div className="table-wrap">
       <table className="table report-table">
         <colgroup>
@@ -180,7 +236,7 @@ function Report({ round, busy, run }: { round: any; busy: string; run: (l: strin
             <tr key={r.request_id} className={i === 0 ? "best" : ""}>
               <td>{i + 1}</td>
               <td><b className="clamp-2" title={r.name}>{r.name}</b>{r.rating && <small className="rating"><Icon.star size={12} /> {r.rating}</small>}{r.address && <small className="muted clamp-2" title={r.address}>{r.address}</small>}{r.verification && <small className="verified clamp-2" title={r.verification}><Icon.check size={12} /> {r.verification}</small>}</td>
-              <td>{r.phone ? <a href={`tel:${r.phone.replace(/\s/g, "")}`}>{r.phone}</a> : "—"}</td>
+              <td><Phones value={r.phone} /></td>
               <td><b>{range(r)}</b></td>
               <td className="small"><span className="clamp-3" title={r.price_note ?? ""}>{friendlyNote(r.price_note)}</span></td>
               {isStaff && <td className="noprint"><div className="row-actions">
@@ -198,7 +254,7 @@ function Report({ round, busy, run }: { round: any; busy: string; run: (l: strin
                 {r.verification && <small className="verified clamp-2" title={r.verification}><Icon.check size={12} /> {r.verification}</small>}
                 {r.website && <a href={r.website} target="_blank" rel="noreferrer" className="small">strona www</a>}
               </td>
-              <td>{r.phone ? <a href={`tel:${r.phone.replace(/\s/g, "")}`}>{r.phone}</a> : "—"}</td>
+              <td><Phones value={r.phone} /></td>
               <td>do ustalenia{example ? <small className="muted block">np. ~{fmtMoney(example)}</small> : ""}</td>
               <td className="small">
                 <span className={"tag " + (r.status === "blad" ? "fail" : "")}>{QSTATUS[r.status]}</span>

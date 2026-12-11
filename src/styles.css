@@ -381,7 +381,7 @@ small.block, .block { display: block; }
 .table td { overflow-wrap: anywhere; }
 .table td:has(a[href^="tel:"]), .table th { white-space: nowrap; }
 .report-table { table-layout: fixed; min-width: 760px; }
-.report-table .c-num { width: 2rem; } .report-table .c-firm { width: 26%; } .report-table .c-phone { width: 7.5rem; }
+.report-table .c-num { width: 2rem; } .report-table .c-firm { width: 24%; } .report-table .c-phone { width: 9.5rem; }
 .report-table .c-price { width: 9.5rem; } .report-table .c-note { width: auto; } .report-table .c-act { width: 10rem; }
 .report-table td small.muted { display: block; }
 .row-actions { display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; }
@@ -398,3 +398,14 @@ small.block, .block { display: block; }
 
 .verified { display: block; color: var(--leaf); font-size: .74rem; margin-top: .15rem; }
 .verified svg { vertical-align: -2px; }
+
+.phones { display: flex; flex-direction: column; gap: .15rem; }
+.phone { overflow-wrap: anywhere; }
+.phone a { white-space: nowrap; }
+.table td:has(a[href^="tel:"]) { white-space: normal; }
+.mail-preview { margin: .2rem 0 .8rem; }
+.mail { margin-top: .6rem; border: 1px solid var(--edge); border-radius: 14px; background: rgba(255,255,255,.75); overflow: hidden; }
+.mail-head { padding: .7rem .9rem; border-bottom: 1px solid var(--line); display: grid; gap: .35rem; font-size: .88rem; }
+.mail-head small { display: inline-block; width: 3.5rem; color: var(--muted); }
+.mail-body { margin: 0; padding: .9rem; white-space: pre-wrap; font-family: var(--font-body); font-size: .9rem; line-height: 1.55; }
+.report-table td { padding-right: .7rem; } .phone a { font-size: .88rem; }
