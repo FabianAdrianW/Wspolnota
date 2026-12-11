@@ -271,7 +271,7 @@ async function daily() {
 function configStatus() {
   return {
     openrouter: !!env("OPENROUTER_API_KEY"),
-    model: env("OPENROUTER_MODEL", "google/gemini-2.5-flash"),
+    model: env("OPENROUTER_MODEL", "google/gemini-4-hydrogen"),
     resend: !!env("RESEND_API_KEY"),
     mail_from: env("MAIL_FROM") || null,
     mail_reply_to: env("MAIL_REPLY_TO") || null,

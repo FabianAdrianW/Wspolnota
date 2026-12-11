@@ -44,7 +44,7 @@ export async function settings(): Promise<Record<string, string>> {
 export async function llm(messages: { role: string; content: string }[], opts: { online?: boolean; json?: boolean } = {}) {
   const key = env("OPENROUTER_API_KEY");
   if (!key) throw new Error("Brak OPENROUTER_API_KEY");
-  const model = env("OPENROUTER_MODEL", "google/gemini-2.5-flash");
+  const model = env("OPENROUTER_MODEL", "google/gemini-4-hydrogen");
   const body: Record<string, unknown> = { model, messages, temperature: 0 };
   if (opts.online) body.plugins = [{ id: "web", max_results: 10 }];
   if (opts.json) body.response_format = { type: "json_object" };

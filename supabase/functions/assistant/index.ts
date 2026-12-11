@@ -201,7 +201,7 @@ Zasady:
 
   const messages: any[] = [{ role: "system", content: system }, ...history];
   const actions: { tool: string; ok: boolean; label: string; error?: string }[] = [];
-  const model = env("ASSISTANT_MODEL", env("OPENROUTER_MODEL", "google/gemini-2.5-flash"));
+  const model = env("ASSISTANT_MODEL", env("OPENROUTER_MODEL", "google/gemini-4-hydrogen"));
 
   for (let step = 0; step < 6; step++) {
     const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
