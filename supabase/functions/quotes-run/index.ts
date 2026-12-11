@@ -371,22 +371,68 @@ async function closeRound(roundId: number) {
   try { await notifyReport(roundId); } catch (e) { await log("email", false, `Raport rundy ${roundId} nie wysłany: ${e}`); }
 }
 
+const fmtZl = (n: number | null) => (n == null ? "" : `${Number(n).toFixed(0)} zł`);
+const daysTo = (d: string) => Math.round((new Date(d + "T12:00:00Z").getTime() - new Date(today() + "T12:00:00Z").getTime()) / 86400000);
+function validity(r: any) {
+  if (!r.valid_until) return "";
+  const d = daysTo(r.valid_until);
+  return d < 0 ? " — OFERTA WYGASŁA" : d === 0 ? " — ważna tylko DZIŚ" : d <= 3 ? ` — ważna jeszcze ${d} dn. (do ${r.valid_until})` : ` — ważna do ${r.valid_until}`;
+}
+function reportLines(rows: any[]) {
+  return rows.map((r, i) =>
+    r.price_min != null
+      ? `${i + 1}. ${r.name} — ${fmtZl(r.price_min)}${r.price_max && r.price_max !== r.price_min ? "–" + fmtZl(r.price_max) : ""} — tel. ${r.phone ?? "brak"}${validity(r)}${r.price_note ? " — " + r.price_note : ""}`
+      : `${i + 1}. ${r.name} — ${r.status === "wyslane" ? "czekamy na odpowiedź" : "do ustalenia indywidualnie"}${r.example_price ? ` (przykładowo ok. ${fmtZl(r.example_price)})` : ""} — tel. ${r.phone ?? "brak"}`
+  );
+}
+async function recipients() {
+  const s = await settings();
+  const { data: staff } = await db.from("profiles").select("email").in("role", ["admin", "zarzad"]);
+  return [s.notify_email, ...(staff ?? []).map((p) => p.email)].filter(Boolean) as string[];
+}
+
 async function notifyReport(roundId: number) {
   if (!env("RESEND_API_KEY")) return;
-  const s = await settings();
   const { data: round } = await db.from("quote_rounds").select("service").eq("id", roundId).single();
   const { data: rows } = await db.from("quote_report").select("*").eq("round_id", roundId);
-  const fmt = (n: number | null) => (n == null ? "" : `${Number(n).toFixed(0)} zł`);
-  const lines = (rows ?? []).map((r, i) =>
-    r.price_min != null
-      ? `${i + 1}. ${r.name} — ${fmt(r.price_min)}${r.price_max && r.price_max !== r.price_min ? "–" + fmt(r.price_max) : ""} — tel. ${r.phone ?? "brak"}${r.price_note ? " — " + r.price_note : ""}`
-      : `${i + 1}. ${r.name} — do ustalenia indywidualnie${r.example_price ? ` (przykładowo ok. ${fmt(r.example_price)})` : ""} — tel. ${r.phone ?? "brak"}`
-  );
-  const { data: staff } = await db.from("profiles").select("email").in("role", ["admin", "zarzad"]);
-  const to = [s.notify_email, ...(staff ?? []).map((p) => p.email)].filter(Boolean) as string[];
+  const to = await recipients();
   if (!to.length) return;
-  await sendMail(to, `Raport wycen: ${round?.service}`,
-    `Zestawienie ofert (od najtańszej):\n\n${lines.join("\n")}\n\nPełny raport: ${env("APP_URL")}/#/wyceny`);
+  await sendMail(to, `Raport wycen (końcowy): ${round?.service}`,
+    `Zestawienie ofert (od najtańszej):\n\n${reportLines(rows ?? []).join("\n")}\n\nPełny raport: ${env("APP_URL")}/#/wyceny`);
+  await db.from("quote_rounds").update({ last_digest_at: new Date().toISOString() }).eq("id", roundId);
+}
+
+// Codzienny raport zmian: nowe odpowiedzi od ostatniego raportu + oferty, które zaraz wygasną
+async function dailyDigest(): Promise<string[]> {
+  const out: string[] = [];
+  if (!env("RESEND_API_KEY")) return out;
+  const since = new Date(Date.now() - 120 * 86400000).toISOString();
+  const { data: rounds } = await db.from("quote_rounds").select("*").in("status", ["wyslane", "zebrane"]).gte("created_at", since);
+  for (const round of rounds ?? []) {
+    const { data: rows } = await db.from("quote_report").select("*").eq("round_id", round.id);
+    const all = rows ?? [];
+    const last = round.last_digest_at ?? round.created_at;
+    const fresh = all.filter((r) => r.reply_at && r.reply_at > last);
+    const expiring = all.filter((r) => r.price_min != null && r.valid_until && daysTo(r.valid_until) >= 0 && daysTo(r.valid_until) <= 3);
+    if (!fresh.length && !expiring.length) continue;
+    const priced = all.filter((r) => r.price_min != null).length;
+    const waiting = all.filter((r) => r.status === "wyslane").length;
+    const parts = [
+      fresh.length ? `NOWE ODPOWIEDZI (${fresh.length}):\n${reportLines(fresh).map((l) => l.replace(/^\d+\. /, "• ")).join("\n")}` : "",
+      expiring.length ? `UWAGA — OFERTY WKRÓTCE WYGASAJĄ:\n${expiring.map((r) => `• ${r.name} — ${fmtZl(r.price_min)}${validity(r)} — tel. ${r.phone ?? "brak"}`).join("\n")}` : "",
+      `AKTUALNY RANKING (${priced} ofert z ceną, ${waiting} firm jeszcze nie odpowiedziało, odpowiedzi do ${round.reply_deadline}):\n${reportLines(all).join("\n")}`,
+      `Pełny raport: ${env("APP_URL")}/#/wyceny`,
+    ].filter(Boolean);
+    try {
+      await sendMail(await recipients(), `Wyceny — raport dzienny: ${fresh.length ? `${fresh.length} nowe odp.` : "oferty wygasają"} (${round.service.split(" (")[0]})`, parts.join("\n\n"));
+      await db.from("quote_rounds").update({ last_digest_at: new Date().toISOString() }).eq("id", round.id);
+      await log("email", true, `Runda ${round.id}: raport dzienny (nowe odpowiedzi: ${fresh.length}, wygasające: ${expiring.length})`, { round_id: round.id });
+      out.push(`Raport dzienny: runda ${round.id}`);
+    } catch (e) {
+      out.push(`Błąd raportu dziennego: ${e}`);
+    }
+  }
+  return out;
 }
 
 // ---------- Codzienny przebieg ----------
@@ -424,6 +470,9 @@ async function daily() {
   // 3. zamknij rundy po terminie odpowiedzi
   const { data: due } = await db.from("quote_rounds").select("id").eq("status", "wyslane").lt("reply_deadline", t);
   for (const r of due ?? []) { await closeRound(r.id); report.push(`Raport gotowy: runda ${r.id}`); }
+
+  // 3b. codzienny raport zmian w wycenach
+  report.push(...(await dailyDigest()));
 
   // 4. przypomnienia 7 dni i 1 dzień przed
   if (env("RESEND_API_KEY")) {
@@ -515,7 +564,7 @@ Deno.serve(async (req) => {
         const p = await parseQuote(String(body.text ?? ""), r.quote_rounds.service, Number(s.units_count || 6));
         await db.from("quote_requests").update({
           reply_text: body.text, price_min: p.price_min, price_max: p.price_max, price_note: p.note,
-          status: "odpowiedz", updated_at: new Date().toISOString(),
+          valid_until: p.valid_until, status: "odpowiedz", reply_at: new Date().toISOString(), updated_at: new Date().toISOString(),
         }).eq("id", r.id);
         return json({ ok: true, parsed: p });
       }

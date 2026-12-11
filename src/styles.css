@@ -409,3 +409,10 @@ small.block, .block { display: block; }
 .mail-head small { display: inline-block; width: 3.5rem; color: var(--muted); }
 .mail-body { margin: 0; padding: .9rem; white-space: pre-wrap; font-family: var(--font-body); font-size: .9rem; line-height: 1.55; }
 .report-table td { padding-right: .7rem; } .phone a { font-size: .88rem; }
+
+.validity { display: inline-block; font-size: .72rem; font-weight: 700; padding: .1em .55em; border-radius: 99px; margin-bottom: .2rem; }
+.validity.ok { background: rgba(47,138,100,.12); color: var(--leaf); }
+.validity.soon { background: rgba(233,185,73,.25); color: var(--pollen-ink); }
+.validity.expired { background: rgba(194,65,107,.12); color: var(--rose); }
+.report tr.expired-row td { opacity: .55; }
+.notice.warn { background: rgba(233,185,73,.18); color: var(--pollen-ink); }

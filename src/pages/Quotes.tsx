@@ -68,6 +68,14 @@ function MailPreview({ round, settings }: { round: any; settings: Record<string,
   );
 }
 
+function Validity({ until }: { until?: string | null }) {
+  if (!until) return null;
+  const d = Math.round((new Date(until + "T12:00:00").getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
+  const cls = d < 0 ? "expired" : d <= 3 ? "soon" : "ok";
+  const label = d < 0 ? "Oferta wygasła" : d === 0 ? "Ważna tylko dziś" : d <= 3 ? `Ważna jeszcze ${d} dn.` : `Ważna do ${fmtDate(until)}`;
+  return <span className={"validity " + cls} title={`Oferta ważna do ${fmtDate(until)}`}>{label}</span>;
+}
+
 export default function Quotes() {
   const { isStaff } = useAuth();
   const [rounds, setRounds] = useState<any[]>([]);
@@ -135,7 +143,7 @@ function Report({ round, busy, run }: { round: any; busy: string; run: (l: strin
   const { isStaff } = useAuth();
   const [rows, setRows] = useState<any[]>([]);
   const [paste, setPaste] = useState<{ id: number; text: string } | null>(null);
-  const [manual, setManual] = useState<{ id: number; price_min: string; price_max: string; price_note: string } | null>(null);
+  const [manual, setManual] = useState<{ id: number; price_min: string; price_max: string; price_note: string; valid_until: string } | null>(null);
   const [addFirm, setAddFirm] = useState<any | null>(null);
 
   const [settings, setSettings] = useState<Record<string, string>>({});
@@ -162,7 +170,8 @@ function Report({ round, busy, run }: { round: any; busy: string; run: (l: strin
     e.preventDefault();
     await supabase.from("quote_requests").update({
       price_min: manual!.price_min || null, price_max: manual!.price_max || manual!.price_min || null,
-      price_note: manual!.price_note, status: "odpowiedz", updated_at: new Date().toISOString(),
+      price_note: manual!.price_note, valid_until: manual!.valid_until || null, status: "odpowiedz",
+      reply_at: new Date().toISOString(), updated_at: new Date().toISOString(),
     }).eq("id", manual!.id);
     setManual(null); load();
   };
@@ -215,6 +224,15 @@ function Report({ round, busy, run }: { round: any; busy: string; run: (l: strin
         </form>
       )}
 
+      {(() => {
+        const soon = priced.filter((r) => r.valid_until && r.valid_until >= new Date().toISOString().slice(0, 10) &&
+          (new Date(r.valid_until + "T12:00:00").getTime() - Date.now()) / 86400000 <= 3);
+        return soon.length > 0 && (
+          <div className="notice warn noprint">
+            <b>Oferty wkrótce wygasają:</b> {soon.map((r) => `${r.name} (${fmtMoney(r.price_min)}, do ${fmtDate(r.valid_until)})`).join("; ")}. Decyzję trzeba podjąć przed tym terminem.
+          </div>
+        );
+      })()}
       {sendErrors.length > 0 && (
         <div className="notice error noprint">
           <b>{sendErrors.length} {sendErrors.length === 1 ? "mail nie wyszedł" : "maili nie wyszło"}.</b>{" "}
@@ -233,14 +251,18 @@ function Report({ round, busy, run }: { round: any; busy: string; run: (l: strin
         <thead><tr><th>#</th><th>Firma</th><th>Telefon</th><th>Cena (całość, brutto)</th><th>Uwagi</th>{isStaff && <th className="noprint" />}</tr></thead>
         <tbody>
           {priced.map((r, i) => (
-            <tr key={r.request_id} className={i === 0 ? "best" : ""}>
+            <tr key={r.request_id} className={(i === 0 ? "best " : "") + (r.valid_until && r.valid_until < new Date().toISOString().slice(0, 10) ? "expired-row" : "")}>
               <td>{i + 1}</td>
               <td><b className="clamp-2" title={r.name}>{r.name}</b>{r.rating && <small className="rating"><Icon.star size={12} /> {r.rating}</small>}{r.address && <small className="muted clamp-2" title={r.address}>{r.address}</small>}{r.verification && <small className="verified clamp-2" title={r.verification}><Icon.check size={12} /> {r.verification}</small>}</td>
               <td><Phones value={r.phone} /></td>
               <td><b>{range(r)}</b></td>
-              <td className="small"><span className="clamp-3" title={r.price_note ?? ""}>{friendlyNote(r.price_note)}</span></td>
+              <td className="small">
+                <Validity until={r.valid_until} />
+                <span className="clamp-3" title={r.price_note ?? ""}>{friendlyNote(r.price_note)}</span>
+                {r.reply_at && <small className="muted block">odpowiedź {fmtDateTime(r.reply_at)}</small>}
+              </td>
               {isStaff && <td className="noprint"><div className="row-actions">
-                <button className="link small" onClick={() => setManual({ id: r.request_id, price_min: r.price_min ?? "", price_max: r.price_max ?? "", price_note: r.price_note ?? "" })}><Icon.edit size={14} /> Popraw</button>
+                <button className="link small" onClick={() => setManual({ id: r.request_id, price_min: r.price_min ?? "", price_max: r.price_max ?? "", price_note: r.price_note ?? "", valid_until: r.valid_until ?? "" })}><Icon.edit size={14} /> Popraw</button>
               </div></td>}
             </tr>
           ))}
@@ -263,7 +285,7 @@ function Report({ round, busy, run }: { round: any; busy: string; run: (l: strin
               </td>
               {isStaff && <td className="noprint"><div className="row-actions">
                 <button className="link small" onClick={() => setPaste({ id: r.request_id, text: "" })}><Icon.comment size={14} /> Wklej odpowiedź</button>
-                <button className="link small" onClick={() => setManual({ id: r.request_id, price_min: "", price_max: "", price_note: "" })}><Icon.edit size={14} /> Wpisz cenę</button>
+                <button className="link small" onClick={() => setManual({ id: r.request_id, price_min: "", price_max: "", price_note: "", valid_until: "" })}><Icon.edit size={14} /> Wpisz cenę</button>
               </div></td>}
             </tr>
           ))}
@@ -284,6 +306,7 @@ function Report({ round, busy, run }: { round: any; busy: string; run: (l: strin
           <div className="row wrap">
             <label>Cena od (zł)<input type="number" step="0.01" required value={manual.price_min} onChange={(e) => setManual({ ...manual, price_min: e.target.value })} /></label>
             <label>Cena do (zł)<input type="number" step="0.01" value={manual.price_max} onChange={(e) => setManual({ ...manual, price_max: e.target.value })} /></label>
+            <label>Oferta ważna do<input type="date" value={manual.valid_until} onChange={(e) => setManual({ ...manual, valid_until: e.target.value })} /></label>
           </div>
           <input placeholder="Uwagi (termin, co obejmuje)" value={manual.price_note} onChange={(e) => setManual({ ...manual, price_note: e.target.value })} />
           <div className="row"><button type="button" className="btn" onClick={() => setManual(null)}>Anuluj</button><button className="btn primary">Zapisz</button></div>

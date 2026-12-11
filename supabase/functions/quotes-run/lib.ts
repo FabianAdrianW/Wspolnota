@@ -70,21 +70,26 @@ export function parseJson<T>(s: string): T | null {
 }
 
 // ---------- Analiza odpowiedzi firmy ----------
-export async function parseQuote(text: string, service: string, units: number) {
+export type Parsed = { price_min: number | null; price_max: number | null; note: string; valid_until: string | null };
+export async function parseQuote(text: string, service: string, units: number): Promise<Parsed> {
+  const today = new Date().toISOString().slice(0, 10);
   const out = await llm([
     {
       role: "system",
       content:
-        "Wyciągasz cenę z odpowiedzi firmy na zapytanie ofertowe. Odpowiadasz wyłącznie JSON: " +
-        '{"price_min": number|null, "price_max": number|null, "note": string}. ' +
+        "Wyciągasz dane z odpowiedzi firmy na zapytanie ofertowe. Odpowiadasz wyłącznie JSON: " +
+        '{"price_min": number|null, "price_max": number|null, "valid_until": "YYYY-MM-DD"|null, "note": string}. ' +
         `Ceny podaj w PLN brutto ZA CAŁĄ USŁUGĘ dla ${units} lokali (jeśli firma podała cenę za lokal/komin, przelicz i opisz w note). ` +
         "Jeśli jest jedna cena, price_min = price_max. Jeśli firma odmawia lub nie podaje ceny, oba null. " +
-        "note: max 200 znaków po polsku — jednostka, co obejmuje, proponowany termin, warunki.",
+        `valid_until: do kiedy oferta jest ważna albo do kiedy trzeba potwierdzić/zarezerwować termin (dziś jest ${today}; „ważna 14 dni” = dziś + 14 dni). null, jeśli firma nic nie pisze o terminie. ` +
+        "note: max 200 znaków po polsku — jednostka, co obejmuje, proponowany termin wykonania, warunki.",
     },
     { role: "user", content: `Usługa: ${service}\n\nOdpowiedź firmy:\n${text.slice(0, 8000)}` },
   ], { json: true });
-  const p = parseJson<{ price_min: number | null; price_max: number | null; note: string }>(out);
-  return p ?? { price_min: null, price_max: null, note: "Nie udało się odczytać ceny — sprawdź treść ręcznie." };
+  const p = parseJson<Parsed>(out);
+  if (!p) return { price_min: null, price_max: null, valid_until: null, note: "Nie udało się odczytać ceny — sprawdź treść ręcznie." };
+  if (p.valid_until && !/^\d{4}-\d{2}-\d{2}$/.test(p.valid_until)) p.valid_until = null;
+  return { ...p, valid_until: p.valid_until ?? null };
 }
 
 // ---------- E-mail (Resend) ----------

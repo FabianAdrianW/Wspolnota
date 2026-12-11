@@ -48,7 +48,7 @@ Deno.serve(async (req) => {
   }
 
   const s = await settings();
-  let parsed = { price_min: null as number | null, price_max: null as number | null, note: "" };
+  let parsed: { price_min: number | null; price_max: number | null; note: string; valid_until: string | null } = { price_min: null, price_max: null, note: "", valid_until: null };
   try {
     parsed = await parseQuote(text, req_.quote_rounds.service, Number(s.units_count || 6));
   } catch (e) {
@@ -59,7 +59,9 @@ Deno.serve(async (req) => {
     price_min: parsed.price_min,
     price_max: parsed.price_max,
     price_note: parsed.note,
+    valid_until: parsed.valid_until,
     status: "odpowiedz",
+    reply_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   }).eq("id", req_.id);
 
