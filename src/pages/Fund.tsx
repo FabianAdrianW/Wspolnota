@@ -223,13 +223,13 @@ function Campaign({ c, pays, onChange, onEdit }: { c: any; pays: any[]; onChange
       {pays.length > 0 && (
         <details>
           <summary className="small">Historia wpłat ({pays.length})</summary>
-          <table className="table">
+          <div className="table-wrap"><table className="table">
             <tbody>
               {pays.map((p) => (
                 <tr key={p.id}><td>{fmtDate(p.paid_on)}</td><td>{p.unit}</td><td>{fmtMoney(p.amount)}</td><td>{METHOD[p.method]}</td><td><span className={"tag s-" + p.status}>{PSTATUS[p.status]}</span></td></tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </details>
       )}
     </div>

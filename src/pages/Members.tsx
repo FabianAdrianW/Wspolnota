@@ -53,7 +53,7 @@ export default function Members() {
         </div>
       )}
       <div className="card">
-        <table className="table">
+        <div className="table-wrap"><table className="table">
           <thead><tr><th>Osoba</th><th>Lokal</th><th>Telefon</th><th>Rola</th></tr></thead>
           <tbody>
             {list.filter((p) => p.role !== "oczekujacy").map((p) => (
@@ -73,7 +73,7 @@ export default function Members() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       </div>
 
       <div className="card">

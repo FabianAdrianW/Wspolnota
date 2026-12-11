@@ -309,7 +309,7 @@ details summary { cursor: pointer; color: var(--violet); font-weight: 600; margi
   body::before, body::after, .sidebar, .tabbar, .noprint, .chips, .lead { display: none !important; }
   .shell { display: block; } .content { padding: 0; } .card { box-shadow: none; border: 0; background: #fff; backdrop-filter: none; }
 }
-.table td a[href^="tel:"], .report td b { white-space: nowrap; }
+.table td a[href^="tel:"] { white-space: nowrap; }
 
 /* ===== Automatyzacja ===== */
 .dot { display: inline-block; width: .62rem; height: .62rem; border-radius: 50%; background: var(--lavender); flex-shrink: 0; }
@@ -366,3 +366,32 @@ details summary { cursor: pointer; color: var(--violet); font-weight: 600; margi
 .dot.warn { background: var(--pollen); box-shadow: 0 0 0 4px rgba(233, 185, 73, .2); }
 .testmode.on { border-left: 4px solid var(--pollen); }
 .testmode.off { border-left: 4px solid var(--leaf); }
+
+
+/* ===== Odporność na długie teksty ===== */
+body { overflow-wrap: break-word; }
+.grow, .item, .card, .pay-data, .copyrow > *, .row > div, .cfg > div { min-width: 0; }
+h1, h2, h3, b, .bubble, .pre { overflow-wrap: anywhere; }
+.clamp-2, .clamp-3 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.clamp-2 { -webkit-line-clamp: 2; line-clamp: 2; }
+.clamp-3 { -webkit-line-clamp: 3; line-clamp: 3; }
+td .clamp-2, td .clamp-3 { margin-top: .1rem; }
+small.block, .block { display: block; }
+.table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -.2rem; padding: 0 .2rem; }
+.table td { overflow-wrap: anywhere; }
+.table td:has(a[href^="tel:"]), .table th { white-space: nowrap; }
+.report-table { table-layout: fixed; min-width: 760px; }
+.report-table .c-num { width: 2rem; } .report-table .c-firm { width: 26%; } .report-table .c-phone { width: 7.5rem; }
+.report-table .c-price { width: 9.5rem; } .report-table .c-note { width: auto; } .report-table .c-act { width: 10rem; }
+.report-table td small.muted { display: block; }
+.row-actions { display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; }
+.row-actions .link { padding: 0; white-space: nowrap; }
+.tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.btn { max-width: 100%; }
+.meta { overflow-wrap: anywhere; }
+.notice b { font-weight: 700; }
+.sidebar nav a, .me a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand > div { min-width: 0; } .brand strong, .brand small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 860px) { .report-table { min-width: 680px; } .report-table .c-firm { width: 34%; } }
+@media print { .report-table { min-width: 0; } .report-table .c-act { display: none; } }

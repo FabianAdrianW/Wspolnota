@@ -3,6 +3,16 @@ import { useAuth } from "../lib/auth";
 import { Icon } from "../lib/icons";
 import { callFn, fmtDateTime, supabase } from "../lib/supabase";
 
+function friendlyTest(m: string) {
+  const gone = m.match(/([\w./-]+) is no longer available/);
+  if (gone) return `Model ${gone[1]} został wycofany z OpenRoutera — ustaw OPENROUTER_MODEL na inny.`;
+  const dom = m.match(/The ([\w.-]+) domain is not verified/);
+  if (dom) return `Domena ${dom[1]} nie jest zweryfikowana w Resend.`;
+  if (/401|Unauthorized|invalid.*key/i.test(m)) return "Nieprawidłowy klucz API.";
+  if (/402|credits|insufficient/i.test(m)) return "Brak środków na koncie OpenRouter.";
+  return m;
+}
+
 const KIND: Record<string, string> = {
   daily: "Codzienny przebieg", quotes: "Wyceny", email: "E-mail", inbound: "Odpowiedź firmy", test: "Test połączeń", assistant: "Asystent AI",
   start: "Wyceny", send: "E-mail", close: "Wyceny", parse: "Odczyt ceny",
@@ -135,7 +145,7 @@ export default function Automation() {
                 <span className={"dot " + (config ? (ok ? "ok" : c.required ? "bad" : "idle") : "idle")} />
                 <div className="grow">
                   <b>{c.label}</b> {typeof v === "string" && <span className="muted small">{v}</span>}
-                  <div className="muted small">{t ? t.message : c.hint}</div>
+                  <div className="muted small clamp-3" title={t?.message ?? ""}>{t ? friendlyTest(t.message) : c.hint}</div>
                 </div>
               </div>
             );
@@ -176,7 +186,7 @@ export default function Automation() {
             <button className="log-head" onClick={() => setOpen(open === l.id ? null : l.id)}>
               <span className={"dot " + (l.ok ? "ok" : "bad")} />
               <span className="tag">{KIND[l.kind] ?? l.kind}</span>
-              <span className="grow left pre">{l.message}</span>
+              <span className="grow left clamp-2" title={l.message}>{l.message}</span>
               <small className="muted nowrap">{fmtDateTime(l.created_at)}{l.user_id ? ` · ${name(l.user_id)}` : ""}</small>
             </button>
             {open === l.id && l.details && <pre className="details">{JSON.stringify(l.details, null, 2)}</pre>}

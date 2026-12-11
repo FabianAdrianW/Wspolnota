@@ -7,6 +7,16 @@ import { KIND_LABEL } from "./Calendar";
 const RSTATUS: Record<string, string> = { szukanie: "Szukanie firm…", wyslane: "Czekamy na odpowiedzi", zebrane: "Raport gotowy", zamkniete: "Zamknięta", blad: "Błąd" };
 const QSTATUS: Record<string, string> = { do_wyslania: "Do wysłania", wyslane: "Wysłano", odpowiedz: "Odpowiedź", brak_odpowiedzi: "Brak odpowiedzi", brak_emaila: "Brak e-maila", blad: "Błąd wysyłki" };
 
+// Zamienia techniczne błędy (np. z Resend) na krótką informację po polsku
+export function friendlyNote(note?: string | null): string | null {
+  if (!note) return null;
+  const dom = note.match(/The ([\w.-]+) domain is not verified/);
+  if (dom) return `Domena nadawcy ${dom[1]} nie jest zweryfikowana w Resend.`;
+  if (/Resend\s*4\d\d/.test(note)) return "Nie udało się wysłać maila (Resend).";
+  if (/^Error:/.test(note)) return "Błąd: " + note.replace(/^Error:\s*/, "").slice(0, 140);
+  return note;
+}
+
 export default function Quotes() {
   const { isStaff } = useAuth();
   const [rounds, setRounds] = useState<any[]>([]);
@@ -84,6 +94,12 @@ function Report({ round, busy, run }: { round: any; busy: string; run: (l: strin
   const priced = rows.filter((r) => r.price_min != null).sort((a, b) => a.price_min - b.price_min);
   const rest = rows.filter((r) => r.price_min == null);
   const example = rest.find((r) => r.example_price)?.example_price ?? (priced.length ? priced[Math.floor(priced.length / 2)].price_min : null);
+  const sendErrors = rows.filter((r) => r.status === "blad");
+  const domainIssue = sendErrors.map((r) => r.price_note?.match(/The ([\w.-]+) domain is not verified/)?.[1]).find(Boolean);
+  const retry = async () => {
+    await supabase.from("quote_requests").update({ status: "do_wyslania", price_note: null }).eq("round_id", round.id).eq("status", "blad");
+    await run("send", { action: "send", round_id: round.id });
+  };
   const range = (r: any) => (r.price_max && r.price_max !== r.price_min ? `${fmtMoney(r.price_min)} – ${fmtMoney(r.price_max)}` : fmtMoney(r.price_min));
 
   const saveManual = async (e: React.FormEvent) => {
@@ -112,12 +128,13 @@ function Report({ round, busy, run }: { round: any; busy: string; run: (l: strin
       <div className="row between wrap">
         <div>
           <h2>{round.events?.title ?? round.service}</h2>
-          <p className="muted small">{round.service} · termin przeglądu {fmtDate(round.events?.starts_on)} · odpowiedzi do {fmtDate(round.reply_deadline)} · <b>{RSTATUS[round.status]}</b></p>
+          <p className="muted small meta">{round.service} · termin przeglądu {fmtDate(round.events?.starts_on)} · odpowiedzi do {fmtDate(round.reply_deadline)} · <b>{RSTATUS[round.status]}</b></p>
         </div>
         <div className="row wrap noprint">
           <button className="btn sm" onClick={() => window.print()}><Icon.print size={15} /> Drukuj / PDF</button>
           {isStaff && <>
             <button className="btn sm" onClick={() => setAddFirm({ name: "", phone: "", email: "" })}><Icon.plus size={15} /> Firma</button>
+            {sendErrors.length > 0 && <button className="btn sm" disabled={!!busy} onClick={retry}><Icon.refresh size={15} /> Ponów nieudane</button>}
             {rows.some((r) => r.status === "do_wyslania") && <button className="btn sm" disabled={!!busy} onClick={() => run("send", { action: "send", round_id: round.id })}><Icon.send size={15} /> Wyślij oczekujące</button>}
             {round.status === "wyslane" && <button className="btn sm" disabled={!!busy} onClick={() => confirm("Zamknąć zbieranie i zrobić raport teraz?") && run("close", { action: "close", round_id: round.id })}>Zamknij i zrób raport</button>}
           </>}
@@ -136,36 +153,59 @@ function Report({ round, busy, run }: { round: any; busy: string; run: (l: strin
         </form>
       )}
 
-      <table className="table">
+      {sendErrors.length > 0 && (
+        <div className="notice error noprint">
+          <b>{sendErrors.length} {sendErrors.length === 1 ? "mail nie wyszedł" : "maili nie wyszło"}.</b>{" "}
+          {domainIssue ? <>Domena nadawcy <b>{domainIssue}</b> nie jest zweryfikowana w Resend. Zmień w Supabase → Secrets wartość <b>MAIL_FROM</b> na adres z zweryfikowanej domeny albo zweryfikuj tę domenę w Resend, potem kliknij „Ponów nieudane”.</>
+            : "Szczegóły w zakładce Automatyzacja → Dziennik działań."}
+        </div>
+      )}
+
+      <div className="table-wrap">
+      <table className="table report-table">
+        <colgroup>
+          <col className="c-num" /><col className="c-firm" /><col className="c-phone" /><col className="c-price" /><col className="c-note" />{isStaff && <col className="c-act noprint" />}
+        </colgroup>
         <thead><tr><th>#</th><th>Firma</th><th>Telefon</th><th>Cena (całość, brutto)</th><th>Uwagi</th>{isStaff && <th className="noprint" />}</tr></thead>
         <tbody>
           {priced.map((r, i) => (
             <tr key={r.request_id} className={i === 0 ? "best" : ""}>
               <td>{i + 1}</td>
-              <td><b>{r.name}</b>{r.rating && <small className="rating"><Icon.star size={12} /> {r.rating}</small>}<br /><small className="muted">{r.address}</small></td>
+              <td><b className="clamp-2" title={r.name}>{r.name}</b>{r.rating && <small className="rating"><Icon.star size={12} /> {r.rating}</small>}{r.address && <small className="muted clamp-2" title={r.address}>{r.address}</small>}</td>
               <td>{r.phone ? <a href={`tel:${r.phone.replace(/\s/g, "")}`}>{r.phone}</a> : "—"}</td>
               <td><b>{range(r)}</b></td>
-              <td className="small">{r.price_note}</td>
-              {isStaff && <td className="noprint"><button className="link small" onClick={() => setManual({ id: r.request_id, price_min: r.price_min ?? "", price_max: r.price_max ?? "", price_note: r.price_note ?? "" })}>popraw</button></td>}
+              <td className="small"><span className="clamp-3" title={r.price_note ?? ""}>{friendlyNote(r.price_note)}</span></td>
+              {isStaff && <td className="noprint"><div className="row-actions">
+                <button className="link small" onClick={() => setManual({ id: r.request_id, price_min: r.price_min ?? "", price_max: r.price_max ?? "", price_note: r.price_note ?? "" })}><Icon.edit size={14} /> Popraw</button>
+              </div></td>}
             </tr>
           ))}
-          {rest.length > 0 && <tr className="sep"><td colSpan={6}>Do ustalenia indywidualnie {example && <>— przykładowa cena rynkowa ok. <b>{fmtMoney(example)}</b></>}</td></tr>}
+          {rest.length > 0 && <tr className="sep"><td colSpan={isStaff ? 6 : 5}>Do ustalenia indywidualnie {example && <>— przykładowa cena rynkowa ok. <b>{fmtMoney(example)}</b></>}</td></tr>}
           {rest.map((r, i) => (
             <tr key={r.request_id} className="muted-row">
               <td>{priced.length + i + 1}</td>
-              <td><b>{r.name}</b><br /><small className="muted">{r.address}</small>{r.website && <><br /><a href={r.website} target="_blank" className="small">strona www</a></>}</td>
+              <td>
+                <b className="clamp-2" title={r.name}>{r.name}</b>
+                {r.address && <small className="muted clamp-2" title={r.address}>{r.address}</small>}
+                {r.website && <a href={r.website} target="_blank" rel="noreferrer" className="small">strona www</a>}
+              </td>
               <td>{r.phone ? <a href={`tel:${r.phone.replace(/\s/g, "")}`}>{r.phone}</a> : "—"}</td>
-              <td>do ustalenia{example ? <small className="muted"><br />np. ~{fmtMoney(example)}</small> : ""}</td>
-              <td className="small"><span className="tag">{QSTATUS[r.status]}</span>{r.sent_at && <small className="muted"> {fmtDateTime(r.sent_at)}</small>}{r.price_note && <div>{r.price_note}</div>}</td>
-              {isStaff && <td className="noprint">
-                <button className="link small" onClick={() => setPaste({ id: r.request_id, text: "" })}>wklej odpowiedź</button><br />
-                <button className="link small" onClick={() => setManual({ id: r.request_id, price_min: "", price_max: "", price_note: "" })}>wpisz cenę</button>
-              </td>}
+              <td>do ustalenia{example ? <small className="muted block">np. ~{fmtMoney(example)}</small> : ""}</td>
+              <td className="small">
+                <span className={"tag " + (r.status === "blad" ? "fail" : "")}>{QSTATUS[r.status]}</span>
+                {r.sent_at && <small className="muted block">{fmtDateTime(r.sent_at)}</small>}
+                {r.price_note && <span className="clamp-3" title={r.price_note}>{friendlyNote(r.price_note)}</span>}
+              </td>
+              {isStaff && <td className="noprint"><div className="row-actions">
+                <button className="link small" onClick={() => setPaste({ id: r.request_id, text: "" })}><Icon.comment size={14} /> Wklej odpowiedź</button>
+                <button className="link small" onClick={() => setManual({ id: r.request_id, price_min: "", price_max: "", price_note: "" })}><Icon.edit size={14} /> Wpisz cenę</button>
+              </div></td>}
             </tr>
           ))}
-          {rows.length === 0 && <tr><td colSpan={6} className="muted">Brak firm w tej rundzie.</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={isStaff ? 6 : 5} className="muted">Brak firm w tej rundzie.</td></tr>}
         </tbody>
       </table>
+      </div>
 
       {paste && (
         <form className="form box noprint" onSubmit={doParse}>
