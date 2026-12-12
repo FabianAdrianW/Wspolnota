@@ -48,7 +48,7 @@ PWA (React + Vite) z backendem Supabase. Jedna aplikacja działa w przeglądarce
 | Nazwa | Wartość |
 |---|---|
 | `OPENROUTER_API_KEY` | klucz z openrouter.ai |
-| `OPENROUTER_MODEL` | opcjonalnie, domyślnie `anthropic/claude-haiku-5.5` |
+| `OPENROUTER_MODEL` | opcjonalnie, domyślnie `deepseek/deepseek-v4.1-flash-1017` |
 | `ASSISTANT_MODEL` | opcjonalnie, model asystenta (musi obsługiwać tool calling); domyślnie jak wyżej |
 | `RESEND_API_KEY` | klucz z resend.com (darmowy plan: 3000 maili/mies.) |
 | `MAIL_FROM` | np. `Wspólnota Fiołkowa <wyceny@twojadomena.pl>` (domena zweryfikowana w Resend) |

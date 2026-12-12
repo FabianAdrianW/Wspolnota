@@ -44,9 +44,9 @@ export async function settings(): Promise<Record<string, string>> {
 export async function llm(messages: { role: string; content: string }[], opts: { online?: boolean; json?: boolean } = {}) {
   const key = env("OPENROUTER_API_KEY");
   if (!key) throw new Error("Brak OPENROUTER_API_KEY");
-  const model = env("OPENROUTER_MODEL", "anthropic/claude-haiku-5.5");
+  const model = env("OPENROUTER_MODEL", "deepseek/deepseek-v4.1-flash-1017");
   const body: Record<string, unknown> = { model, messages, temperature: 0 };
-  if (opts.online) body.plugins = [{ id: "web", max_results: 10 }];
+  if (opts.online) body.plugins = [{ id: "web", max_results: 5 }];
   if (opts.json) body.response_format = { type: "json_object" };
   const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",

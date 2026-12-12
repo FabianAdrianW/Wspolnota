@@ -33,7 +33,8 @@ type Firm = {
 };
 
 const TARGET = 20;
-const AREAS = (area: string) => [area, "Wrocław", "Oława", "Jelcz-Laskowice", "Siechnice", "powiat wrocławski"];
+// Ograniczone do 3 wyszukiwań — każde wyszukiwanie w sieci kosztuje osobno
+const AREAS = (area: string) => [area, "Wrocław i okolice", "Oława, Jelcz-Laskowice, Siechnice"];
 
 function hostOf(u?: string) {
   if (!u) return "";
@@ -189,7 +190,7 @@ async function hasMx(email: string) {
   return ok;
 }
 // Uzupełnia kontakt i weryfikuje: strona działa, firma nie zamknięta, skrzynka istnieje
-async function enrich(firms: Firm[], area: string, webLimit = 10) {
+async function enrich(firms: Firm[], area: string, webLimit = 4) {
   await Promise.all(firms.map(async (f) => {
     if (f.website) {
       const c = await scrapeContact(f.website);
@@ -331,7 +332,7 @@ async function enrichRound(roundId: number) {
   const s = await settings();
   const { data: reqs } = await db.from("quote_requests").select("id, firms(*)").eq("round_id", roundId).eq("status", "brak_emaila");
   const firms: (Firm & { id: number; req: number })[] = (reqs ?? []).map((r: any) => ({ ...r.firms, req: r.id }));
-  await enrich(firms, s.quotes_search_area || "Wrocław", 10);
+  await enrich(firms, s.quotes_search_area || "Wrocław", 4);
   let found = 0, removed = 0;
   for (const f of firms) {
     if (f.email) {
@@ -497,7 +498,7 @@ async function daily() {
 function configStatus() {
   return {
     openrouter: !!env("OPENROUTER_API_KEY"),
-    model: env("OPENROUTER_MODEL", "anthropic/claude-haiku-5.5"),
+    model: env("OPENROUTER_MODEL", "deepseek/deepseek-v4.1-flash-1017"),
     resend: !!env("RESEND_API_KEY"),
     mail_from: env("MAIL_FROM") || null,
     mail_reply_to: env("MAIL_REPLY_TO") || null,

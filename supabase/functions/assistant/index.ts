@@ -201,7 +201,7 @@ Zasady:
 
   const messages: any[] = [{ role: "system", content: system }, ...history];
   const actions: { tool: string; ok: boolean; label: string; error?: string }[] = [];
-  const model = env("ASSISTANT_MODEL", env("OPENROUTER_MODEL", "anthropic/claude-haiku-5.5"));
+  const model = env("ASSISTANT_MODEL", env("OPENROUTER_MODEL", "deepseek/deepseek-v4.1-flash-1017"));
 
   for (let step = 0; step < 6; step++) {
     const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
