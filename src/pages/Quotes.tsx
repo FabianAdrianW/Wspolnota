@@ -76,6 +76,66 @@ function Validity({ until }: { until?: string | null }) {
   return <span className={"validity " + cls} title={`Oferta ważna do ${fmtDate(until)}`}>{label}</span>;
 }
 
+// Podgląd maila z raportem — ten sam układ, który wysyła automat (quotes-run → dailyDigest / notifyReport)
+function ReportPreview({ round, rows }: { round: any; rows: any[] }) {
+  const [kind, setKind] = useState<"daily" | "final">("daily");
+  const today = new Date().toISOString().slice(0, 10);
+  const days = (d: string) => Math.round((new Date(d + "T12:00:00Z").getTime() - new Date(today + "T12:00:00Z").getTime()) / 86400000);
+  const zl = (n: number | null) => (n == null ? "" : `${Number(n).toFixed(0)} zł`);
+  const validity = (r: any) => {
+    if (!r.valid_until) return "";
+    const d = days(r.valid_until);
+    return d < 0 ? " — OFERTA WYGASŁA" : d === 0 ? " — ważna tylko DZIŚ" : d <= 3 ? ` — ważna jeszcze ${d} dn. (do ${r.valid_until})` : ` — ważna do ${r.valid_until}`;
+  };
+  const sorted = [...rows].sort((a, b) => (a.price_min == null ? 1 : 0) - (b.price_min == null ? 1 : 0) || (a.price_min ?? 0) - (b.price_min ?? 0));
+  const lines = (list: any[]) => list.map((r, i) =>
+    r.price_min != null
+      ? `${i + 1}. ${r.name} — ${zl(r.price_min)}${r.price_max && r.price_max !== r.price_min ? "–" + zl(r.price_max) : ""} — tel. ${r.phone ?? "brak"}${validity(r)}${r.price_note ? " — " + r.price_note : ""}`
+      : `${i + 1}. ${r.name} — ${r.status === "wyslane" ? "czekamy na odpowiedź" : "do ustalenia indywidualnie"}${r.example_price ? ` (przykładowo ok. ${zl(r.example_price)})` : ""} — tel. ${r.phone ?? "brak"}`);
+  const last = round.last_digest_at ?? round.created_at;
+  const fresh = sorted.filter((r) => r.reply_at && r.reply_at > last);
+  const expiring = sorted.filter((r) => r.price_min != null && r.valid_until && days(r.valid_until) >= 0 && days(r.valid_until) <= 3);
+  const priced = sorted.filter((r) => r.price_min != null).length;
+  const waiting = sorted.filter((r) => r.status === "wyslane").length;
+  const url = `${location.origin}${location.pathname}#/wyceny`;
+  const service = round.service as string;
+
+  let subject = "", body = "", note = "";
+  if (kind === "daily") {
+    subject = `Wyceny — raport dzienny: ${fresh.length ? `${fresh.length} nowe odp.` : "oferty wygasają"} (${service.split(" (")[0]})`;
+    body = [
+      fresh.length ? `NOWE ODPOWIEDZI (${fresh.length}):\n${lines(fresh).map((l) => l.replace(/^\d+\. /, "• ")).join("\n")}` : "",
+      expiring.length ? `UWAGA — OFERTY WKRÓTCE WYGASAJĄ:\n${expiring.map((r) => `• ${r.name} — ${zl(r.price_min)}${validity(r)} — tel. ${r.phone ?? "brak"}`).join("\n")}` : "",
+      `AKTUALNY RANKING (${priced} ofert z ceną, ${waiting} firm jeszcze nie odpowiedziało, odpowiedzi do ${round.reply_deadline}):\n${lines(sorted).join("\n")}`,
+      `Pełny raport: ${url}`,
+    ].filter(Boolean).join("\n\n");
+    note = !fresh.length && !expiring.length
+      ? "Jutro rano ten mail NIE wyjdzie — od ostatniego raportu nie ma nowych odpowiedzi ani wygasających ofert. Poniżej wygląd, gdyby były."
+      : `Jutro o 7:15 ten mail wyjdzie (nowe odpowiedzi: ${fresh.length}, wygasające oferty: ${expiring.length}).`;
+  } else {
+    subject = `Raport wycen (końcowy): ${service}`;
+    body = `Zestawienie ofert (od najtańszej):\n\n${lines(sorted).join("\n")}\n\nPełny raport: ${url}`;
+    note = `Wychodzi raz, po terminie odpowiedzi (${fmtDate(round.reply_deadline)}) albo po kliknięciu „Zamknij i zrób raport”.`;
+  }
+  return (
+    <details className="mail-preview noprint">
+      <summary>Podgląd raportu mailem (dla Ciebie i zarządu)</summary>
+      <div className="chips" style={{ marginTop: ".6rem" }}>
+        <button className={"chip" + (kind === "daily" ? " on" : "")} onClick={() => setKind("daily")}>Raport dzienny</button>
+        <button className={"chip" + (kind === "final" ? " on" : "")} onClick={() => setKind("final")}>Raport końcowy</button>
+      </div>
+      <p className="muted small">{note}</p>
+      <div className="mail">
+        <div className="mail-head">
+          <div><small>Temat</small><b>{subject}</b></div>
+          <div><small>Do</small>administrator, zarząd i dodatkowy adres z ustawień (w trybie testowym: tylko Ty, z [TEST])</div>
+        </div>
+        <pre className="mail-body">{body}</pre>
+      </div>
+    </details>
+  );
+}
+
 export default function Quotes() {
   const { isStaff } = useAuth();
   const [rounds, setRounds] = useState<any[]>([]);
@@ -242,6 +302,7 @@ function Report({ round, busy, run }: { round: any; busy: string; run: (l: strin
       )}
 
       <MailPreview round={round} settings={settings} />
+      <ReportPreview round={round} rows={rows} />
 
       <div className="table-wrap">
       <table className="table report-table">
